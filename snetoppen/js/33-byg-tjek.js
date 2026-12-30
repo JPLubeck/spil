@@ -294,7 +294,7 @@ function checkBuild() {
     (!draft.err || draft.err.startsWith('Før den til')) &&
     draft.sm.len > 10
   ) {
-    const f = buildSuggestions(
+    const f = findConnection(
       draft.pts[draft.pts.length - 1],
       draft.w || PISTE_WIDTH,
       draft.t === 'kaelk' ? 'kaelk' : '',

@@ -659,53 +659,53 @@ function connectToLift(lift, endPoint, width) {
   return distanceBetween(...candidate[0], ...endPoint) > 4 && isClear(candidate) ? candidate : null;
 }
 
-// Bedste forslag tæt på løjpens ende: en lift eller en anden løjpe længere nede
-// Skulle finde en lift eller løjpe nær enden, men byg-menuens forslag har samme navn.
-function buildSuggestions(e, w, ty, not) {
-  const y = heightAt(...e);
+// Finder det bedste sted at koble løjpens ende på: en lift eller en anden løjpe længere nede.
+// Svaret har pts (de punkter, der mangler), n (navnet) og l (liften) eller p (løjpen).
+function findConnection(endPoint, width, pisteType, notThis) {
+  const y = heightAt(...endPoint);
   const options = [];
-  if (liftAtPoint(...e) && distanceBetween(...e, ...queueEnd(liftAtPoint(...e))) < 9) {
+  if (liftAtPoint(...endPoint) && distanceBetween(...endPoint, ...queueEnd(liftAtPoint(...endPoint))) < 9) {
     return null;
   }
   for (const l of state.lifts) {
-    const d = distanceBetween(...e, ...l.a);
+    const d = distanceBetween(...endPoint, ...l.a);
     if (d < 46 && heightAt(...l.a) < y + 1.5) {
       options.push({ v: d, l, n: l.name + '-liften' });
     }
   }
-  if (!options.some((wishHelp) => wishHelp.v < 13)) {
+  if (!options.some((option) => option.v < 13)) {
     for (const p of state.pistes) {
-      if (p === not || (p.t || '') !== (ty || '')) {
+      if (p === notThis || (p.t || '') !== (pisteType || '')) {
         continue;
       }
-      let buildForTip = 36;
+      let nearestGap = 36;
       let d = 0;
-      for (const wishHelp of p.s) {
-        if (wishHelp.d > p.len - 12 || wishHelp.y > y + 0.5) {
+      for (const sample of p.s) {
+        if (sample.d > p.len - 12 || sample.y > y + 0.5) {
           continue;
         }
-        const complaintCount = distanceBetween(wishHelp.x, wishHelp.z, ...e);
-        if (complaintCount < buildForTip) {
-          buildForTip = complaintCount;
-          d = wishHelp.d;
+        const gap = distanceBetween(sample.x, sample.z, ...endPoint);
+        if (gap < nearestGap) {
+          nearestGap = gap;
+          d = sample.d;
         }
       }
-      if (buildForTip < 36 && buildForTip > p.w / 2 + 1) {
-        pointOnPiste(p, Math.min(p.len - 6, d + buildForTip * 0.7 + 5), curvePoint);
+      if (nearestGap < 36 && nearestGap > p.w / 2 + 1) {
+        pointOnPiste(p, Math.min(p.len - 6, d + nearestGap * 0.7 + 5), curvePoint);
         if (curvePoint.y <= y + 0.5) {
-          options.push({ v: buildForTip * 1.25, p, pts: [[curvePoint.x, curvePoint.z]], n: p.name });
+          options.push({ v: nearestGap * 1.25, p, pts: [[curvePoint.x, curvePoint.z]], n: p.name });
         }
       }
     }
   }
-  for (const wishHelp of options.sort((a, b) => a.v - b.v)) {
-    if (wishHelp.l) {
-      wishHelp.pts = connectToLift(wishHelp.l, e, w);
-      if (!wishHelp.pts) {
+  for (const option of options.sort((a, b) => a.v - b.v)) {
+    if (option.l) {
+      option.pts = connectToLift(option.l, endPoint, width);
+      if (!option.pts) {
         continue;
       }
     }
-    return wishHelp;
+    return option;
   }
   return null;
 }

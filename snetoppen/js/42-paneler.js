@@ -89,7 +89,7 @@ const teamSheet = () => {
               t,
               TRAINING_LEVELS.map(
                 (training, k) =>
-                  `<button data-tr="${i}:${k}" ${pressedAttribute(t.tr, k)}>${training.n}${training.c ? ' ' + formatKr(training.c) : ''}</button>`,
+                  `<button data-traen="${i}:${k}" ${pressedAttribute(t.tr, k)}>${training.n}${training.c ? ' ' + formatKr(training.c) : ''}</button>`,
               ).join('') + `<button data-tf="${i}">Opsig</button>`,
             ),
           )

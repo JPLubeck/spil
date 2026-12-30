@@ -183,7 +183,7 @@ function snapJoin() {
   }
   {
     const endPoint = draft.pts[pointCount - 1];
-    const suggestion = buildSuggestions(
+    const suggestion = findConnection(
       endPoint,
       draft.w || PISTE_WIDTH,
       draft.t === 'kaelk' ? 'kaelk' : '',

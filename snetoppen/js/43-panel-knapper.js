@@ -223,8 +223,8 @@ byId('sB').addEventListener('click', (e) => {
       state.staff[f.r] = Math.max(0, state.staff[f.r] - 1);
       state.auto = false;
     }
-  } else if (d.tr) {
-    const [i, k] = d.tr.split(':');
+  } else if (d.traen) {
+    const [i, k] = d.traen.split(':');
     state.team[+i].tr = +k;
   } else if (d.tf) {
     state.team.splice(+d.tf, 1);
