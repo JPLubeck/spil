@@ -15,7 +15,7 @@ Spillene er almindelige HTML- og JavaScript-filer. Der er ikke noget, der skal b
 
 Hvert spil ligger i sin egen mappe og kan køre uden de andre.
 
-## Filerne i `obby/`
+## Filerne i `obby/` og `maalstorm/`
 
 | Fil | Hvad er det? |
 | --- | --- |
@@ -25,9 +25,12 @@ Hvert spil ligger i sin egen mappe og kan køre uden de andre.
 | `rum.js` | Forbindelsen mellem skærme i multiplayer |
 | `app.js` | Viser "Ny udgave klar", når der er kommet en ny udgave |
 | `sw.js` | Gemmer spillet i browseren, så det virker uden net |
+| `body.js` | Kun i Målstorm: spillerfigurens form som tal. Ret ikke i den |
 | `three.min.js`, `peerjs.min.js` | Færdige biblioteker til 3D og multiplayer. Ret ikke i dem |
 
 Filerne i `js/` har numre, fordi de skal indlæses i den rækkefølge. Øverst i hver fil står der, hvad den gør.
+
+Obby:
 
 - **01-11:** verden, banerne og værkstedets dele
 - **12-13:** figuren, lyd og musik
@@ -35,15 +38,25 @@ Filerne i `js/` har numre, fordi de skal indlæses i den rækkefølge. Øverst i
 - **17-25:** menuer, butik, multiplayer og taster
 - **26:** tegner billedet og starter spillet
 
-## Når du ændrer noget i obby
+Målstorm:
+
+- **01-03:** holdene, det gemte spil, trøjer og lyd
+- **04-06:** kampens regler, spillernes bevægelser og straffespark
+- **07-09:** stadion, kampen og figurerne i 3D
+- **10-14:** karrieren og klubbens sider
+- **15-16:** øvelser og kamp på hver sin skærm
+- **17-20:** styring, kampskærm, menu og siden Mit hold
+- **21:** starter spillet
+
+## Når du ændrer noget
 
 1. Ret filen.
-2. Giv `VERSION` øverst i `obby/sw.js` en ny værdi. Ellers ser spillerne stadig den gamle udgave.
+2. Giv `VERSION` øverst i `sw.js` i spillets mappe en ny værdi. Ellers ser spillerne stadig den gamle udgave.
 3. Er der kommet en ny fil, så skriv den på listen `FILES` i `sw.js`. Er det en fil i `js/`, skal den også stå nederst i `index.html`.
 
 ## Det må ikke ændres
 
-- **Navne på det, der gemmes i browseren.** De begynder med `himmelhop.` i obby. Ændres de, mister spillerne deres stjerner, tøj og egne baner.
+- **Navne på det, der gemmes i browseren.** Obbys navne begynder med `himmelhop.`, og Målstorms hedder `maalstorm`. Det samme gælder de korte navne inde i det gemte, fx `state.sq`. Ændres de, mister spillerne det, de har gemt.
 - **Beskederne mellem skærmene i multiplayer.** Ændres de, kan nye og gamle udgaver ikke spille sammen.
 
 Alt her er offentligt. Skriv derfor aldrig rigtige navne eller andre private oplysninger i filerne.

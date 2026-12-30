@@ -1,203 +1,308 @@
 <!DOCTYPE html>
-<html lang="da"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="manifest" href="manifest.json">
-<link rel="icon" type="image/png" href="ikon-192.png">
-<link rel="apple-touch-icon" href="ikon-180.png">
-<meta name="theme-color" content="#2c9a48">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Målstorm">
-<meta name="robots" content="noindex">
-<title>Målstorm fodboldspil</title>
-<link rel="stylesheet" href="font.css">
-<style>
-:root{color-scheme:light;--ink:#10281b;--hot:#e8361c;--sun:#ffd93b;--grass:#2c9a48;--line:#c9dccd}
-*{box-sizing:border-box;min-width:0}
-html,body{height:100%}
-body{margin:0;background:var(--grass);color:var(--ink);font:500 16px/1.4 Barlow,system-ui,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
-h1,h2,.big{font:italic 800 48px/1 "Barlow Condensed","Arial Narrow",sans-serif;margin:0}
-button,input,select{font:inherit;color:inherit}
-button{min-height:44px;border:0;border-radius:8px;background:#e6f0e8;cursor:pointer;font-weight:700;padding:8px 14px}
-button:focus-visible,input:focus-visible,label:focus-within{outline:3px solid #1463ff;outline-offset:2px}
-button.go{background:var(--hot);color:#fff}
-[hidden]{display:none!important}
-#c{position:fixed;inset:0;width:100%;height:100%;display:block}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style></head><body>
-<canvas id="c" aria-label="Fodboldbanen"></canvas>
-<p id="no3d" hidden style="position:fixed;right:20px;bottom:20px;max-width:300px;background:#fff;padding:14px;border-radius:8px;margin:0">Browseren kunne ikke starte 3D-grafikken. Prøv at genindlæse siden eller åbne den i en anden browser.</p>
+<html lang="da">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <link rel="manifest" href="manifest.json" />
+    <link rel="icon" type="image/png" href="ikon-192.png" />
+    <link rel="apple-touch-icon" href="ikon-180.png" />
+    <meta name="theme-color" content="#2c9a48" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Målstorm" />
+    <meta name="robots" content="noindex" />
+    <title>Målstorm fodboldspil</title>
+    <link rel="stylesheet" href="font.css" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <canvas id="c" aria-label="Fodboldbanen"></canvas>
+    <p
+      id="no3d"
+      hidden
+      style="
+        position: fixed;
+        right: 20px;
+        bottom: 20px;
+        max-width: 300px;
+        background: #fff;
+        padding: 14px;
+        border-radius: 8px;
+        margin: 0;
+      "
+    >
+      Browseren kunne ikke starte 3D-grafikken. Prøv at genindlæse siden eller åbne den i en anden browser.
+    </p>
 
-<style>
-#menu{position:fixed;inset:0 auto 0 0;width:min(470px,100%);background:#fff;overflow-y:auto;touch-action:pan-y;padding:max(18px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) 0 max(20px,env(safe-area-inset-left))}
-#menu fieldset{border:0;padding:0;margin:14px 0 0}
-#menu legend{font-weight:700;padding:0 0 6px}
-.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
-.seg label{position:relative;display:grid;place-items:center;text-align:center;min-height:44px;padding:6px;border-radius:8px;background:#e6f0e8;font-weight:700;cursor:pointer;line-height:1.15}
-.seg input{position:absolute;opacity:0;inset:0}
-.seg label:has(:checked){background:var(--ink);color:#fff}
-#modes label{min-height:64px;font:italic 800 25px/1 "Barlow Condensed","Arial Narrow",sans-serif}
-#modes label:has(:checked){background:var(--sun);color:var(--ink)}
-#hint{margin:8px 0 0;min-height:2.8em}
-.team{display:grid;grid-template-columns:74px minmax(0,1fr);gap:12px;align-items:center;margin-top:8px}
-.team svg{width:74px;display:block}
-.team input[type=text]{width:100%;min-height:44px;border:2px solid var(--line);border-radius:8px;padding:6px 10px;font-weight:700;background:#fff;user-select:text;-webkit-user-select:text}
-.row{display:flex;gap:6px;margin-top:6px}
-.row input[type=color]{width:52px;height:44px;padding:3px;border:2px solid var(--line);border-radius:8px;background:#fff;cursor:pointer}
-.row{flex-wrap:wrap}.row button{flex:1 0 auto;padding:6px 10px}
-#start{position:sticky;bottom:0;background:#fff;margin-top:12px;padding:10px 0 max(14px,env(safe-area-inset-bottom))}
-#start button{width:100%;min-height:58px;font:italic 800 30px/1 "Barlow Condensed","Arial Narrow",sans-serif}
-</style>
-<main id="menu">
-<h1>Målstorm <button type="button" class="hj" data-a="hj:menu" aria-label="Forklaring">?</button></h1>
-<fieldset><legend hidden>Spilform</legend><div class="seg" id="modes">
-<label><input type="radio" name="mode" id="m-karriere" value="karriere" checked>Karriere</label>
-<label><input type="radio" name="mode" id="m-kamp" value="kamp">Kamp</label>
-<label><input type="radio" name="mode" id="m-pen" value="pen">Straffe</label>
-<label><input type="radio" name="mode" id="m-coach" value="coach">Træner</label></div></fieldset>
-<p id="hint"></p>
-<fieldset id="ownBox"><legend>Dit hold til kamp, straffe og træner</legend><div class="team"><svg id="mySh" viewBox="0 0 74 72" aria-hidden="true"></svg><div><b id="myN" style="font-size:20px"></b><div id="myI" style="font-size:14px"></div></div></div><button id="toSquad" style="width:100%;margin-top:8px;background:var(--ink);color:#fff">Byg og træn dit hold</button></fieldset>
-<fieldset id="opBox"><legend>Modstander</legend><div class="team" id="t1"></div></fieldset>
-<div id="tacBox"></div>
-<fieldset id="plBox"><legend>Spillere</legend><div class="seg">
-<label><input type="radio" name="pl" id="p-1" value="1" checked>Mod computeren</label><label><input type="radio" name="pl" id="p-2" value="2">To på samme skærm</label><label><input type="radio" name="pl" id="p-3" value="3">På hver sin skærm</label></div></fieldset>
-<fieldset id="lvBox"><legend>Sværhedsgrad <button type="button" class="hj" data-a="hj:svaer" aria-label="Forklaring">?</button></legend><div class="seg">
-<label><input type="radio" name="lv" id="l-0" value="0">Let</label><label><input type="radio" name="lv" id="l-1" value="1" checked>Mellem</label><label><input type="radio" name="lv" id="l-2" value="2">Svær</label></div></fieldset>
-<fieldset id="helpBox"><legend>Hjælp til styringen <button type="button" class="hj" data-a="hj:hjaelp" aria-label="Forklaring">?</button></legend><div class="seg">
-<label><input type="radio" name="help" id="h-3" value="3" checked>Begynder</label><label><input type="radio" name="help" id="h-2" value="2">Meget</label><label><input type="radio" name="help" id="h-1" value="1">Lidt</label><label><input type="radio" name="help" id="h-0" value="0">Ingen</label></div><p class="note" id="helpT"></p></fieldset>
-<fieldset id="ctlBox"><legend>Styr med <button type="button" class="hj" data-a="hj:styr" aria-label="Forklaring">?</button></legend><div class="seg"><label><input type="radio" name="ctl" id="ct-0" value="0" checked>Taster</label><label><input type="radio" name="ctl" id="ct-1" value="1">Mus: spilleren følger musen</label></div></fieldset>
-<fieldset id="feelBox"><legend>Spillestil <button type="button" class="hj" data-a="hj:stil" aria-label="Forklaring">?</button></legend><div class="seg">
-<label><input type="radio" name="feel" id="f-0" value="0" checked>Hurtig</label><label><input type="radio" name="feel" id="f-1" value="1">Realistisk, med offside</label></div></fieldset>
-<fieldset id="wxBox"><legend>Vejr</legend><div class="seg">
-<label><input type="radio" name="wx" id="w-0" value="0" checked>Skift</label><label><input type="radio" name="wx" id="w-1" value="1">Sol</label><label><input type="radio" name="wx" id="w-2" value="2">Aften</label><label><input type="radio" name="wx" id="w-3" value="3">Regn</label><label><input type="radio" name="wx" id="w-4" value="4">Sne</label></div></fieldset>
-<fieldset id="lenBox"><legend>Kampens længde</legend><div class="seg">
-<label><input type="radio" name="len" id="n-2" value="2" checked>2 min.</label><label><input type="radio" name="len" id="n-4" value="4">4 min.</label><label><input type="radio" name="len" id="n-8" value="8">8 min.</label></div></fieldset>
-<div class="seg" style="margin-top:14px"><button id="prac">Øv styringen</button><button id="drills">Øvelser</button><button id="keyBtn">Vælg taster</button></div>
-<div id="start"><button class="go" id="play">Spil</button></div>
-</main>
+    <!-- Menuen -->
+    <main id="menu">
+      <h1>Målstorm <button type="button" class="hj" data-a="hj:menu" aria-label="Forklaring">?</button></h1>
+      <fieldset>
+        <legend hidden>Spilform</legend>
+        <div class="seg" id="modes">
+          <label><input type="radio" name="mode" id="m-karriere" value="karriere" checked />Karriere</label>
+          <label><input type="radio" name="mode" id="m-kamp" value="kamp" />Kamp</label>
+          <label><input type="radio" name="mode" id="m-pen" value="pen" />Straffe</label>
+          <label><input type="radio" name="mode" id="m-coach" value="coach" />Træner</label>
+        </div>
+      </fieldset>
+      <p id="hint"></p>
+      <fieldset id="ownBox">
+        <legend>Dit hold til kamp, straffe og træner</legend>
+        <div class="team">
+          <svg id="mySh" viewBox="0 0 74 72" aria-hidden="true"></svg>
+          <div>
+            <b id="myN" style="font-size: 20px"></b>
+            <div id="myI" style="font-size: 14px"></div>
+          </div>
+        </div>
+        <button id="toSquad" style="width: 100%; margin-top: 8px; background: var(--ink); color: #fff">
+          Byg og træn dit hold
+        </button>
+      </fieldset>
+      <fieldset id="opBox">
+        <legend>Modstander</legend>
+        <div class="team" id="t1"></div>
+      </fieldset>
+      <div id="tacBox"></div>
+      <fieldset id="plBox">
+        <legend>Spillere</legend>
+        <div class="seg">
+          <label><input type="radio" name="pl" id="p-1" value="1" checked />Mod computeren</label
+          ><label><input type="radio" name="pl" id="p-2" value="2" />To på samme skærm</label
+          ><label><input type="radio" name="pl" id="p-3" value="3" />På hver sin skærm</label>
+        </div>
+      </fieldset>
+      <fieldset id="lvBox">
+        <legend>Sværhedsgrad <button type="button" class="hj" data-a="hj:svaer" aria-label="Forklaring">?</button></legend>
+        <div class="seg">
+          <label><input type="radio" name="lv" id="l-0" value="0" />Let</label
+          ><label><input type="radio" name="lv" id="l-1" value="1" checked />Mellem</label
+          ><label><input type="radio" name="lv" id="l-2" value="2" />Svær</label>
+        </div>
+      </fieldset>
+      <fieldset id="helpBox">
+        <legend>
+          Hjælp til styringen <button type="button" class="hj" data-a="hj:hjaelp" aria-label="Forklaring">?</button>
+        </legend>
+        <div class="seg">
+          <label><input type="radio" name="help" id="h-3" value="3" checked />Begynder</label
+          ><label><input type="radio" name="help" id="h-2" value="2" />Meget</label
+          ><label><input type="radio" name="help" id="h-1" value="1" />Lidt</label
+          ><label><input type="radio" name="help" id="h-0" value="0" />Ingen</label>
+        </div>
+        <p class="note" id="helpT"></p>
+      </fieldset>
+      <fieldset id="ctlBox">
+        <legend>Styr med <button type="button" class="hj" data-a="hj:styr" aria-label="Forklaring">?</button></legend>
+        <div class="seg">
+          <label><input type="radio" name="ctl" id="ct-0" value="0" checked />Taster</label
+          ><label><input type="radio" name="ctl" id="ct-1" value="1" />Mus: spilleren følger musen</label>
+        </div>
+      </fieldset>
+      <fieldset id="feelBox">
+        <legend>Spillestil <button type="button" class="hj" data-a="hj:stil" aria-label="Forklaring">?</button></legend>
+        <div class="seg">
+          <label><input type="radio" name="feel" id="f-0" value="0" checked />Hurtig</label
+          ><label><input type="radio" name="feel" id="f-1" value="1" />Realistisk, med offside</label>
+        </div>
+      </fieldset>
+      <fieldset id="wxBox">
+        <legend>Vejr</legend>
+        <div class="seg">
+          <label><input type="radio" name="wx" id="w-0" value="0" checked />Skift</label
+          ><label><input type="radio" name="wx" id="w-1" value="1" />Sol</label
+          ><label><input type="radio" name="wx" id="w-2" value="2" />Aften</label
+          ><label><input type="radio" name="wx" id="w-3" value="3" />Regn</label
+          ><label><input type="radio" name="wx" id="w-4" value="4" />Sne</label>
+        </div>
+      </fieldset>
+      <fieldset id="lenBox">
+        <legend>Kampens længde</legend>
+        <div class="seg">
+          <label><input type="radio" name="len" id="n-2" value="2" checked />2 min.</label
+          ><label><input type="radio" name="len" id="n-4" value="4" />4 min.</label
+          ><label><input type="radio" name="len" id="n-8" value="8" />8 min.</label>
+        </div>
+      </fieldset>
+      <div class="seg" style="margin-top: 14px">
+        <button id="prac">Øv styringen</button><button id="drills">Øvelser</button><button id="keyBtn">Vælg taster</button>
+      </div>
+      <div id="start"><button class="go" id="play">Spil</button></div>
+    </main>
 
-<style>
-#hud{position:fixed;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:start;pointer-events:none}
-#hud button{pointer-events:auto}
-#score{display:flex;align-items:stretch;background:#fff;border-radius:6px;overflow:hidden;font:italic 800 25px/40px "Barlow Condensed","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums}
-#score span{padding:0 9px;white-space:nowrap}#score,#hud .row{flex:none}@media(max-width:480px){#score{font-size:20px}#score span{padding:0 6px}#hud .row button{padding:8px;font-size:14px}}#score i{width:8px}#pts{background:var(--ink);color:#fff}
-#hud .row{margin:0;flex-wrap:nowrap}#hud .row button{background:#fff}
-#msg{position:fixed;top:9%;left:0;right:0;text-align:center;color:#fff;-webkit-text-stroke:8px var(--ink);paint-order:stroke fill;pointer-events:none;padding:0 12px}
-#msgT{font-size:clamp(44px,10vw,96px)}#msgS{font-size:28px;font-weight:700}
-.pc{position:fixed;bottom:14px;left:14px;background:#10281bd9;color:#fff;border-radius:8px;padding:8px 12px;width:190px;display:grid;gap:5px;pointer-events:none}
-#pc1{left:auto;right:14px}.pc i{height:7px;border-radius:4px;background:#ffffff38;overflow:hidden}.pc u{display:block;height:100%;width:0;background:#7fe08f}
-body:has(#touch:not([hidden])) #pc0{bottom:auto;top:max(62px,calc(env(safe-area-inset-top) + 56px));left:max(10px,env(safe-area-inset-left));width:150px;padding:6px 10px}
-#radar{position:fixed;left:50%;transform:translateX(-50%);width:170px;height:110px;background:#10281b99;border-radius:6px;pointer-events:none}
-#tip{z-index:2}body:has(#hud:not([hidden])) #tip{bottom:auto;top:max(64px,calc(env(safe-area-inset-top) + 58px))}body:has(#touch:not([hidden])) #tip{top:134px}body:has(#pens:not([hidden])) #tip{top:auto;bottom:14px}
-#tip{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#fff;border-radius:8px;padding:8px 14px;max-width:calc(100% - 24px);width:max-content;text-align:center}
-#pens{position:fixed;top:max(62px,calc(env(safe-area-inset-top) + 52px));left:max(10px,env(safe-area-inset-left));background:#fff;border-radius:6px;padding:6px 10px;display:grid;gap:4px}
-#pens div{display:flex;gap:5px;align-items:center;font-weight:700}
-#pens b{width:44px}#pens u{width:15px;height:15px;border-radius:50%;border:2px solid var(--ink)}#pens .g{background:var(--grass)}#pens .m{background:var(--hot)}
-#live{position:fixed;left:0;right:0;bottom:0;background:#fffffff7;padding:8px max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:6px 14px}
-#live fieldset{border:0;margin:0;padding:0}#live .seg{gap:4px}#live .seg label,#live button{font-size:14px;padding:4px 5px;line-height:1.1;white-space:nowrap;letter-spacing:-.01em}@media(max-width:700px){#live{max-height:42vh;overflow-y:auto;touch-action:pan-y}}#live legend{font-size:14px;font-weight:700;padding:0 0 2px}
-#box{position:fixed;inset:0;display:grid;place-items:center;background:#10281b99;padding:16px}
-#box>div{background:#fff;border-radius:14px;padding:24px;width:min(400px,100%);display:grid;gap:10px;text-align:center}
-#boxText{margin:0;white-space:pre-line}
-#touch button{position:fixed;border-radius:50%;width:78px;height:78px;padding:0;background:#ffffffd9;touch-action:none}
-#touch button{width:64px!important;height:64px!important;font-size:14px}
-#touch{--r:max(12px,env(safe-area-inset-right));--b:max(16px,env(safe-area-inset-bottom))}
-#bShoot{right:var(--r);bottom:calc(var(--b) + 72px)}#bPass{right:calc(var(--r) + 70px);bottom:calc(var(--b) + 72px)}#bSk{right:calc(var(--r) + 140px);bottom:calc(var(--b) + 72px)}
-#bRun{right:var(--r);bottom:var(--b)}#bThr{right:calc(var(--r) + 70px);bottom:var(--b)}#bLob{right:calc(var(--r) + 140px);bottom:var(--b)}
-#touch.one #bPass,#touch.one #bLob,#touch.one #bRun{display:none}#touch.one #bShoot{width:104px!important;height:104px!important;font-size:22px;bottom:calc(var(--b) + 10px)}#touch.one #bThr{right:calc(var(--r) + 116px)}#touch.one #bSk{right:calc(var(--r) + 116px)}
-#touch #bShoot{background:#e8361ce6;color:#fff}#touch #bRun[aria-pressed=true]{background:var(--sun)}
-#stick{position:fixed;width:110px;height:110px;border-radius:50%;background:#ffffff55;border:3px solid #fff;pointer-events:none;left:14px;bottom:max(36px,env(safe-area-inset-bottom))}
-#stick i{position:absolute;left:28px;top:28px;width:48px;height:48px;border-radius:50%;background:#fff}
-</style>
-<div id="hud" hidden><div id="score"><i id="c0"></i><span id="n0"></span><span id="pts">0 - 0</span><span id="n1"></span><i id="c1"></i><span id="clock"></span></div>
-<div class="row"><button id="snd" aria-pressed="true">Lyd til</button><button id="hq" aria-label="Sådan spiller du">?</button><button id="pause">Pause</button></div></div>
-<div id="pens" hidden></div>
-<div id="msg" role="status"><div class="big" id="msgT"></div><div id="msgS"></div></div>
-<div class="pc" id="pc0" hidden><b></b><i><u></u></i><i><u></u></i></div><div class="pc" id="pc1" hidden><b></b><i><u></u></i><i><u></u></i></div>
-<canvas id="radar" width="340" height="220" hidden></canvas>
-<div id="tip" hidden></div>
-<div id="touch" hidden><div id="stick"><i id="knob"></i></div><button id="bPass">Aflever</button><button id="bShoot">Skyd</button><button id="bRun" aria-pressed="false">Løb</button><button id="bThr">Stik</button><button id="bLob">Høj</button><button id="bSk">Finte</button></div>
-<div id="live" hidden></div>
-<div id="box" hidden><div role="dialog" aria-labelledby="boxTitle"><h2 id="boxTitle"></h2><p id="boxText"></p><button class="go" id="bx1"></button><button id="bx4" hidden></button><button id="bx2"></button><button id="bx3">Til menuen</button></div></div>
+    <!-- Stilling, ur og knapper øverst -->
+    <div id="hud" hidden>
+      <div id="score">
+        <i id="c0"></i><span id="n0"></span><span id="pts">0 - 0</span><span id="n1"></span><i id="c1"></i
+        ><span id="clock"></span>
+      </div>
+      <div class="row">
+        <button id="snd" aria-pressed="true">Lyd til</button><button id="hq" aria-label="Sådan spiller du">?</button
+        ><button id="pause">Pause</button>
+      </div>
+    </div>
 
-<style>
-#squad{position:fixed;inset:0 auto 0 0;width:min(470px,100%);background:#fffffffa;overflow-y:auto;touch-action:pan-y;padding:0 20px 24px;overscroll-behavior:contain}
-#squad header{position:sticky;top:0;z-index:2;background:#fff;display:flex;justify-content:space-between;align-items:center;padding:max(14px,env(safe-area-inset-top)) 0 10px}
-#squad h2{font-size:38px}#squad fieldset{border:0;padding:0;margin:14px 0 0}#squad legend{font-weight:700;padding:0 0 6px}
-#sqL{display:grid;gap:4px;margin-top:14px}
-#sqL button{display:grid;grid-template-columns:36px minmax(0,1fr) 84px 34px;gap:8px;text-align:left;align-items:center;background:#f0f5f1}
-#sqL button[aria-pressed=true]{background:var(--sun)}#sqL .no,#sqL .ov{font:italic 800 23px/1 "Barlow Condensed","Arial Narrow",sans-serif}#sqL .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#sqL .ps{font-weight:500;font-size:14px}#sqL .ov{text-align:right}
-#sqL button:nth-child(12){margin-top:10px}
-.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:14px}#squad .two fieldset{margin:0}
-.two label{font-weight:700;display:grid;gap:5px}.two input,.two select{width:100%;min-height:44px;border:2px solid var(--line);border-radius:8px;padding:6px 10px;background:#fff;user-select:text;-webkit-user-select:text}
-.pts{display:flex;justify-content:space-between;margin:20px 0 4px;padding:10px 12px;background:var(--ink);color:#fff;border-radius:8px}
-.sk{display:grid;grid-template-columns:84px minmax(0,1fr) 28px 84px;gap:8px;align-items:center;min-height:50px}.sk label,.sk output{font-weight:700}.sk input{width:100%;height:44px;accent-color:var(--grass)}.sk button{padding:6px;font-size:14px}.sk button:disabled{opacity:.45;cursor:default}
-.note{font-size:14px;margin:8px 0 0}
-.sw{display:flex;flex-wrap:wrap;gap:6px}.sw label{position:relative;width:44px;height:44px;border-radius:50%;border:2px solid var(--line);cursor:pointer}.sw input{position:absolute;inset:0;opacity:0;margin:0}.sw label:has(:checked){outline:4px solid var(--hot);outline-offset:1px}
-@media(max-width:800px){#squad{top:42%;width:100%;border-radius:16px 16px 0 0}}
-#keys{position:fixed;inset:0;display:grid;place-items:center;background:#10281b99;padding:14px;z-index:5}#keys>div{background:#fff;border-radius:14px;padding:20px;width:min(440px,100%);max-height:100%;overflow:auto;display:grid;gap:10px;touch-action:pan-y}
-#keyL div{display:grid;grid-template-columns:minmax(0,1fr) 150px;align-items:center;gap:10px;margin-top:5px;font-weight:700}
-</style>
-<section id="squad" hidden aria-label="Mit hold"><header><h2>Mit hold <button type="button" class="hj" data-a="hj:hold" aria-label="Forklaring">?</button></h2><button class="go" id="sqDone">Færdig</button></header>
-<div class="team" id="t0"></div><div id="sqF"></div><div id="sqL"></div><div id="sqE"></div><button id="reset" style="width:100%;margin-top:24px">Nulstil alle spillere</button></section>
-<div id="keys" hidden><div role="dialog" aria-labelledby="keyH"><h2 id="keyH">Vælg taster</h2><p class="note" style="margin:0">Tryk på en knap, og tryk så på den tast, du vil bruge.</p><div class="seg" id="keyT"></div><div id="keyL"></div><button id="keyR">Brug standardtaster</button><button class="go" id="keyX">Færdig</button></div></div>
-<style>
-#legend{position:fixed;right:12px;bottom:14px;background:#10281bd9;color:#fff;border-radius:8px;padding:8px 12px;display:grid;gap:3px;font-size:14px;pointer-events:none;min-width:170px}
-#legend span{display:flex;justify-content:space-between;gap:14px;align-items:center}#legend kbd{font:700 13px Barlow,sans-serif;background:#fff;color:var(--ink);border-radius:4px;padding:1px 7px}#legend .ok{opacity:.5;text-decoration:line-through}
-body:has(#touch:not([hidden])) #legend{top:130px;bottom:auto;right:10px}body:has(#touch:not([hidden])) #legend kbd{display:none}
-#hub{position:fixed;inset:0;background:#fff;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;z-index:3;user-select:text;-webkit-user-select:text}
-#hub>*{padding-left:max(16px,calc((100vw - 1160px)/2));padding-right:max(16px,calc((100vw - 1160px)/2))}
-#hub header{background:var(--grass);color:#fff;display:flex;gap:14px;align-items:center;padding-top:max(12px,env(safe-area-inset-top));padding-bottom:12px}
-#hub header svg{width:52px;flex:none}#hub header div{flex:1}#hub header h2{font-size:34px}#hub header button{color:var(--ink)}
-#hubT{background:var(--ink);display:flex;overflow-x:auto;touch-action:pan-x}#hubT button{flex:none;background:none;color:#fff;border-radius:0;min-height:48px;padding:8px 16px}#hubT button[aria-current=true]{background:var(--sun);color:var(--ink)}
-#hubB{overflow-y:auto;touch-action:pan-y;padding-top:18px;padding-bottom:28px}#hub h3{font:italic 800 25px/1.1 "Barlow Condensed","Arial Narrow",sans-serif;margin:18px 0 8px}#hub section>h3:first-child{margin-top:0}#hub p{margin:6px 0}#hub ul{margin:0;padding-left:18px}
-#hubF{background:#e6f0e8;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:10px;padding-bottom:max(12px,env(safe-area-inset-bottom))}#hubF div{flex:1 1 260px;display:grid}#hubF button:not(.go){background:#fff}#hubF span{font-size:14px}
-.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:20px 36px}
-#hub table{width:100%;border-collapse:collapse}#hub td,#hub th{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line)}#hub th{font-size:14px}.lt .me{background:var(--sun)}.lt .ln td{border-bottom:3px solid var(--grass)}.lt tr:nth-child(6).ln td{border-color:var(--hot)}
-.lk{background:none;padding:4px 0;text-align:left;text-decoration:underline;text-underline-offset:3px;min-height:36px}.inj{color:#b3200b}.sep td{font-weight:700;background:#e6f0e8}#hub td button:not(.lk){min-height:38px;padding:4px 12px}
-.br{display:block;height:9px;border-radius:5px;background:#dfe8e1;overflow:hidden;min-width:44px}.br u{display:block;height:100%;background:var(--grass)}
-.big1{background:var(--sun);padding:12px 14px;border-radius:8px;font-weight:700;font-size:16px!important}.ban{background:#e6f0e8;border-radius:12px;padding:16px;margin-bottom:18px}.two2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ban .two2 button{background:#fff}.ban small{font-weight:500;font-size:14px}
-.res{font:italic 800 56px/1 "Barlow Condensed","Arial Narrow",sans-serif}.bar,.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}.chips button[aria-pressed=true]{background:var(--ink);color:#fff}
-#hub fieldset{border:0;padding:0;margin:0 0 14px}#hub legend{font-weight:700;padding:0 0 6px}#hub .seg label{font-size:15px}
-.pit{position:relative;aspect-ratio:3/4;max-width:440px;border-radius:10px;background:repeating-linear-gradient(#37802c 0 10%,#4a9636 10% 20%)}.pit button{position:absolute;transform:translate(-50%,-50%);display:grid;justify-items:center;padding:3px 7px;min-height:44px;font-size:13px;line-height:1.15;background:#fffffff0;max-width:92px;overflow:hidden}.pit b{font:italic 800 21px/1 "Barlow Condensed","Arial Narrow",sans-serif}
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(270px,100%),1fr));gap:12px}.card{border:2px solid var(--line);border-radius:12px;padding:12px;display:grid;grid-template-columns:auto 1fr;gap:6px 12px;align-items:center}.card .ov{font:italic 800 42px/1 "Barlow Condensed","Arial Narrow",sans-serif}.card span{display:block;font-size:14px}.card dl{grid-column:1/-1;margin:0;display:grid;grid-template-columns:repeat(2,1fr);gap:2px 22px;font-size:14px}.card dl div{display:flex;justify-content:space-between}.card dd{margin:0;font-weight:700}.acts{grid-column:1/-1;display:flex;gap:8px}.acts .go{flex:1}
-#sub{position:fixed;inset:0;display:grid;place-items:center;background:#10281b99;padding:14px;z-index:6}#sub>div{background:#fff;border-radius:14px;padding:18px;width:min(460px,100%);max-height:100%;overflow:auto;touch-action:pan-y;display:grid;gap:8px}#subL{display:grid;gap:6px}#subL button{text-align:left}#sub h2{font-size:30px}
-.hj{min-height:0!important;width:28px;height:28px;padding:0!important;border-radius:50%!important;background:#fff!important;border:2px solid var(--ink)!important;color:var(--ink)!important;font:700 16px/1 Barlow,sans-serif!important;vertical-align:middle;margin-left:6px;position:relative}.hj::after{content:"";position:absolute;inset:-9px}
-.sl>div{background:#e6f0e8;border-radius:10px;padding:10px 12px;flex-wrap:wrap;gap:8px}.sl small{display:block;font-size:14px}.ac2{display:flex;gap:6px;flex-wrap:wrap}.sl button:not(.go){background:#fff}#mod button.go{color:#fff}.nf{display:grid;grid-template-columns:90px minmax(0,1fr);gap:14px;align-items:center;margin-bottom:16px}.nf label{font-weight:700}.nf input[type=text]{width:100%;min-height:44px;border:2px solid var(--line);border-radius:8px;padding:6px 10px;font-weight:700}
-.gd{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px}.gd button{background:#fff;display:flex;gap:10px;align-items:center;text-align:left}.gd i{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--ink);font-style:normal;line-height:20px;text-align:center}.gd .ok i{background:var(--grass);color:#fff}
-#hud .row{margin-left:auto}body:has(#dr:not([hidden])) .pc{display:none}body:has(#dr:not([hidden])) #msg{top:21%}#dr{position:fixed;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));background:#fff;border-radius:8px;padding:6px 14px;display:flex;gap:6px 14px;align-items:baseline;flex-wrap:wrap;max-width:calc(100% - 190px);pointer-events:none}#dr b{font:italic 800 25px/1.15 "Barlow Condensed","Arial Narrow",sans-serif}#dr strong{font-size:22px;font-variant-numeric:tabular-nums}
-.stj{display:inline-flex;gap:3px;vertical-align:middle}.stj i{width:20px;height:20px;background:#cfdad2;clip-path:polygon(50% 0,62% 36%,100% 36%,69% 58%,81% 95%,50% 72%,19% 95%,31% 58%,0 36%,38% 36%)}.stj .on{background:#e9a800}#boxTitle .stj i{width:44px;height:44px;margin-top:10px}
-.dk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:10px;margin:10px 0 24px}.dk>div{background:#e6f0e8;border-radius:12px;padding:12px;display:grid;grid-template-rows:auto auto 1fr auto;gap:4px}.dk>div>div{display:flex;justify-content:space-between;gap:8px;align-items:center}.dk b{font:italic 800 23px/1.1 "Barlow Condensed","Arial Narrow",sans-serif}.dk small{font-weight:700}.dk p{margin:0!important;font-size:15px}.dk button:disabled{opacity:.5;cursor:default}.dk .go{color:#fff}.dp{display:grid;gap:4px;font-weight:700;max-width:420px}.dp select{min-height:44px;border:2px solid var(--line);border-radius:8px;background:#fff;padding:4px 8px}
-#rep{position:fixed;left:14px;bottom:18px;background:var(--hot);color:#fff;border-radius:8px;padding:8px 16px;font:italic 800 30px/1.1 "Barlow Condensed","Arial Narrow",sans-serif;pointer-events:none}#rep small{font:500 14px Barlow,sans-serif;margin-left:8px}
-#hub header #hubM{flex:none;display:grid;text-align:right}#hubM b{font-size:20px}#hubM span{font-size:14px}#hub header #hubC{color:#fff;font:italic 800 25px/1 "Barlow Condensed","Arial Narrow",sans-serif;padding:0 22px;min-height:52px}
-#hubT em{font-style:normal;background:var(--hot);color:#fff;border-radius:10px;padding:1px 7px;font-size:13px}
-.por{display:grid;grid-template-columns:260px minmax(0,1fr) 300px;gap:26px}.ml{display:grid;gap:4px;max-height:58vh;overflow-y:auto;touch-action:pan-y}.ml button{text-align:left;display:grid;background:#f0f5f1;font-size:15px;line-height:1.25}.ml button[aria-current=true]{background:var(--sun)}.ml span{font-weight:500;font-size:13px}.tx{white-space:pre-line;font-size:17px;max-width:62ch}
-.day{background:var(--ink);color:#fff}.day button:not(.go){background:#fff;color:var(--ink)}.bar button.go,.ac button.go{color:#fff}
-.ga{margin:0 0 12px}.ga>div{display:flex;justify-content:space-between}.ga span{font-size:14px}
-.tak{display:grid;grid-template-columns:minmax(300px,420px) minmax(260px,1fr) minmax(240px,300px);gap:28px}.pit small{font-weight:500;font-size:11px}.pit .tm{background:#ffffffa0;border:2px dashed var(--ink)}#hub button.on,#mod button.on{background:var(--ink);color:#fff}
-.ovp{display:inline-block;min-width:34px;text-align:center;border-radius:6px;padding:2px 6px;color:#fff;background:#8a4a3a}.ovp.o1{background:#a86a1c}.ovp.o2{background:#5d7a2a}.ovp.o3{background:#1f8a44}.ovp.o4{background:#0d5f8f}
-.tr td{padding:5px 6px!important}.tr small{display:block;font-size:13px}.tr tr.tip td{background:#fff6cf}.tr tr.tmp td{color:#5a6b61;background:#f6f8f6}.ac{display:flex;gap:6px;justify-content:flex-end}.ac button{white-space:nowrap}
-.need{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:10px}.need div{background:#e6f0e8;border-radius:8px;padding:8px 12px;display:grid}.need b{font-size:19px}.need span{font-size:13px}.need .bad{background:var(--hot);color:#fff}.need .mid{background:var(--sun)}
-.uge{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-bottom:16px}.uge label{display:grid;gap:4px;align-content:start}#hub select{min-height:44px;width:100%;border:2px solid var(--line);border-radius:8px;background:#fff;padding:4px 6px}.uge small{font-size:13px}.km{background:var(--sun);border-radius:8px;min-height:44px;display:grid;place-items:center;font-weight:700}
-.up{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.up span{display:block;font-size:14px}.dots{display:flex;gap:4px}.dots i{width:12px;height:12px;border-radius:50%;border:2px solid var(--ink)}.dots .on{background:var(--ink)}
-.r{text-align:right!important;font-weight:700}.neg{color:#b3200b}.fm i{display:inline-block;width:20px;height:20px;border-radius:4px;color:#fff;font:700 12px/20px Barlow;text-align:center;margin-right:2px;background:#6d7a72}.fm .fV{background:#1f8a44}.fm .fT{background:#c5301a}.lt .ln2 td{border-bottom:3px solid var(--hot)}#hub tr.me td{background:var(--sun)}
-.st{display:inline-block;position:relative;width:90px;height:17px;background:repeating-linear-gradient(90deg,#d5ded7 0 15px,transparent 15px 18px)}.st i{position:absolute;inset:0 auto 0 0;background:repeating-linear-gradient(90deg,#e9a800 0 15px,transparent 15px 18px)}
-#mod .bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}#mod{position:fixed;inset:0;display:grid;place-items:center;background:#10281b99;padding:14px;z-index:5}#mod>div{background:#fff;border-radius:14px;padding:18px 20px;width:min(660px,100%);max-height:100%;overflow:auto;touch-action:pan-y}#mod header{display:flex;justify-content:space-between;gap:12px;align-items:center}#mod h2{font-size:32px}#mod h3{font:italic 800 23px/1.1 "Barlow Condensed","Arial Narrow",sans-serif;margin:16px 0 6px}#mod p{margin:8px 0}
-.att{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px 24px}.att>div>div{display:flex;justify-content:space-between;padding:2px 0}.att>div>b{display:block;border-bottom:2px solid var(--ink)}.att button{margin-top:4px;min-height:38px;padding:4px 10px}.a3{color:#0a7a35}.a2{color:#4e6b14}.a1{color:#8a5a00}.a0{color:#b3200b}.ro{display:grid;gap:6px}.ro>*{display:flex;justify-content:space-between;align-items:center;text-align:left}.tag{background:var(--sun);border-radius:6px;padding:2px 8px;font-weight:700}
-.look #sqE .pts,.look #sqE .sk,.look #sqE .note,.look #sqE .two:nth-of-type(2),.look #sqF,.look #reset{display:none}
-@media(max-width:1020px){.por{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}.por .sd{grid-column:1/-1}.tak{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
-@media(max-width:700px){.por,.tak{grid-template-columns:minmax(0,1fr)}.ml{max-height:200px}.uge{grid-template-columns:repeat(2,minmax(0,1fr))}#hub header{flex-wrap:wrap;gap:8px 12px}#hub header svg{width:38px}#hub header>div:first-of-type{flex:1 1 50%}#hub header #hubX{order:2}#hub header #hubM{order:3;text-align:left}#hub header #hubC{order:4;flex:1}.ac{flex-direction:column}}
-@media(max-width:600px){#hub .w{display:none}#hub td,#hub th{padding:6px 4px;font-size:14px}#modes label{font-size:20px!important}#hubF button{flex:1 1 30%;padding:8px 6px}#hubF div{flex-basis:100%}#hub header h2{font-size:28px}}
-@media(max-height:520px){#legend{display:none}}
-</style>
-<div id="dr" hidden><b></b><span></span><strong></strong></div><div id="legend" hidden></div><div id="rep" hidden>Reprise <small>tryk for at springe over</small></div>
-<section id="hub" hidden aria-label="Klubben"><header><svg id="hubS" viewBox="0 0 74 72" aria-hidden="true"></svg><div><h2 id="hubN"></h2><span id="hubI"></span></div><div id="hubM"></div><button id="hubC" class="go">Fortsæt</button><button id="hubX">Menu</button></header><nav id="hubT"></nav><div id="hubB"></div><footer id="hubF"></footer></section>
-<div id="mod" hidden><div role="dialog" aria-labelledby="modH"><header><h2 id="modH"></h2><button id="modX">Luk</button></header><div id="modB"></div></div></div>
-<div id="sub" hidden><div role="dialog" aria-labelledby="subH"><h2 id="subH"></h2><div id="subL"></div><button id="subX">Fortryd</button></div></div>
-<style>#onl{position:fixed;inset:0;display:grid;place-items:center;background:#10281b99;padding:14px;z-index:7}#onl>div{background:#fff;border-radius:14px;padding:18px 20px;width:min(460px,100%);max-height:100%;overflow:auto;touch-action:pan-y;display:grid;gap:12px}#onl header{display:flex;justify-content:space-between;gap:12px;align-items:center}#onl h2{font-size:34px}#onl p{margin:0}
-#onl label{display:grid;gap:4px;font-weight:700}#onl input:not([type=checkbox]),#onl select{min-height:48px;width:100%;border:2px solid var(--line);border-radius:8px;padding:6px 10px;font-weight:700;background:#fff;user-select:text;-webkit-user-select:text}.rumf>div,.rumf form{display:grid;gap:10px}.rumr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}#rumkode{font-size:22px;letter-spacing:.14em;text-align:center;text-transform:uppercase}.rumk{font:italic 800 58px/1 "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.08em;user-select:text;-webkit-user-select:text}.rumv{margin-top:8px!important;font-weight:700}
-#onlM{display:grid;grid-template-columns:1fr 1fr;gap:6px}#onlM [aria-pressed=true]{background:var(--ink);color:#fff}#onlV{display:grid;gap:10px}#onl label.ck{display:flex;align-items:center;gap:10px;min-height:44px}.ck input{width:24px;height:24px}#onlS{min-height:56px;font:italic 800 28px/1 "Barlow Condensed","Arial Narrow",sans-serif}#onlS:disabled{opacity:.5;cursor:default}</style>
-<div id="onl" hidden><div role="dialog" aria-labelledby="onlT"><header><h2 id="onlT">På hver sin skærm</h2><button id="onlX">Luk</button></header><div id="onlR"></div><label>Dit hold<select id="onlH"></select></label><div id="onlV"><div id="onlM"><button data-m="kamp">Kamp</button><button data-m="pen">Straffespark</button></div><label class="ck"><input type="checkbox" id="onlL">Gør holdene lige stærke</label></div><button id="onlS" class="go">Start</button><p id="onlG" hidden></p></div></div>
-<script src="three.min.js"></script>
-<script src="engine.js"></script><script src="body.js"></script><script src="scene.js"></script><script src="player.js"></script><script src="career.js"></script><script src="drills.js"></script><script src="peerjs.min.js"></script><script src="net.js"></script><script src="maal-online.js"></script><script src="ui.js"></script>
-<script src="app.js"></script>
-</body></html>
+    <!-- Stillingen i straffespark -->
+    <div id="pens" hidden></div>
+
+    <!-- Store beskeder midt på skærmen -->
+    <div id="msg" role="status">
+      <div class="big" id="msgT"></div>
+      <div id="msgS"></div>
+    </div>
+
+    <!-- Navn og kræfter for de spillere, man styrer -->
+    <div class="pc" id="pc0" hidden>
+      <b></b><i><u></u></i><i><u></u></i>
+    </div>
+    <div class="pc" id="pc1" hidden>
+      <b></b><i><u></u></i><i><u></u></i>
+    </div>
+
+    <!-- Det lille kort -->
+    <canvas id="radar" width="340" height="220" hidden></canvas>
+    <div id="tip" hidden></div>
+
+    <!-- Fingerknapper -->
+    <div id="touch" hidden>
+      <div id="stick"><i id="knob"></i></div>
+      <button id="bPass">Aflever</button><button id="bShoot">Skyd</button><button id="bRun" aria-pressed="false">Løb</button
+      ><button id="bThr">Stik</button><button id="bLob">Høj</button><button id="bSk">Finte</button>
+    </div>
+
+    <!-- Trænerens knapper -->
+    <div id="live" hidden></div>
+
+    <!-- Vindue til pause og resultat -->
+    <div id="box" hidden>
+      <div role="dialog" aria-labelledby="boxTitle">
+        <h2 id="boxTitle"></h2>
+        <p id="boxText"></p>
+        <button class="go" id="bx1"></button><button id="bx4" hidden></button><button id="bx2"></button
+        ><button id="bx3">Til menuen</button>
+      </div>
+    </div>
+
+    <!-- Mit hold -->
+    <section id="squad" hidden aria-label="Mit hold">
+      <header>
+        <h2>Mit hold <button type="button" class="hj" data-a="hj:hold" aria-label="Forklaring">?</button></h2>
+        <button class="go" id="sqDone">Færdig</button>
+      </header>
+      <div class="team" id="t0"></div>
+      <div id="sqF"></div>
+      <div id="sqL"></div>
+      <div id="sqE"></div>
+      <button id="reset" style="width: 100%; margin-top: 24px">Nulstil alle spillere</button>
+    </section>
+
+    <!-- Valg af taster -->
+    <div id="keys" hidden>
+      <div role="dialog" aria-labelledby="keyH">
+        <h2 id="keyH">Vælg taster</h2>
+        <p class="note" style="margin: 0">Tryk på en knap, og tryk så på den tast, du vil bruge.</p>
+        <div class="seg" id="keyT"></div>
+        <div id="keyL"></div>
+        <button id="keyR">Brug standardtaster</button><button class="go" id="keyX">Færdig</button>
+      </div>
+    </div>
+
+    <!-- Øvelserne -->
+    <div id="dr" hidden><b></b><span></span><strong></strong></div>
+    <!-- Listen over taster -->
+    <div id="legend" hidden></div>
+    <!-- Reprise -->
+    <div id="rep" hidden>Reprise <small>tryk for at springe over</small></div>
+
+    <!-- Klubbens sider i karrieren -->
+    <section id="hub" hidden aria-label="Klubben">
+      <header>
+        <svg id="hubS" viewBox="0 0 74 72" aria-hidden="true"></svg>
+        <div>
+          <h2 id="hubN"></h2>
+          <span id="hubI"></span>
+        </div>
+        <div id="hubM"></div>
+        <button id="hubC" class="go">Fortsæt</button><button id="hubX">Menu</button>
+      </header>
+      <nav id="hubT"></nav>
+      <div id="hubB"></div>
+      <footer id="hubF"></footer>
+    </section>
+
+    <!-- Vindue oven på klubbens sider -->
+    <div id="mod" hidden>
+      <div role="dialog" aria-labelledby="modH">
+        <header>
+          <h2 id="modH"></h2>
+          <button id="modX">Luk</button>
+        </header>
+        <div id="modB"></div>
+      </div>
+    </div>
+
+    <!-- Udskiftning -->
+    <div id="sub" hidden>
+      <div role="dialog" aria-labelledby="subH">
+        <h2 id="subH"></h2>
+        <div id="subL"></div>
+        <button id="subX">Fortryd</button>
+      </div>
+    </div>
+
+    <!-- Lobbyen til kamp på hver sin skærm -->
+    <div id="onl" hidden>
+      <div role="dialog" aria-labelledby="onlT">
+        <header>
+          <h2 id="onlT">På hver sin skærm</h2>
+          <button id="onlX">Luk</button>
+        </header>
+        <div id="onlR"></div>
+        <label>Dit hold<select id="onlH"></select></label>
+        <div id="onlV">
+          <div id="onlM"><button data-m="kamp">Kamp</button><button data-m="pen">Straffespark</button></div>
+          <label class="ck"><input type="checkbox" id="onlL" />Gør holdene lige stærke</label>
+        </div>
+        <button id="onlS" class="go">Start</button>
+        <p id="onlG" hidden></p>
+      </div>
+    </div>
+
+    <!-- Færdigt bibliotek til 3D. Må ikke ændres. -->
+    <script src="three.min.js"></script>
+
+    <!-- Selve spillet. Filerne skal indlæses i denne rækkefølge, for de bygger oven på hinanden. -->
+    <script src="js/01-hold-og-spillere.js"></script>
+    <script src="js/02-gem-og-hent.js"></script>
+    <script src="js/03-kampens-hold-og-lyd.js"></script>
+    <script src="js/04-kamp.js"></script>
+    <script src="js/05-kampens-skridt.js"></script>
+    <script src="js/06-straffespark.js"></script>
+
+    <!-- Spillerfigurens form som tal -->
+    <script src="body.js"></script>
+    <script src="js/07-stadion.js"></script>
+    <script src="js/08-kampen-i-3d.js"></script>
+    <script src="js/09-spillerfigur.js"></script>
+    <script src="js/10-karriere-grundlag.js"></script>
+    <script src="js/11-karriere-saeson.js"></script>
+    <script src="js/12-klubbens-sider.js"></script>
+    <script src="js/13-klubbens-knapper.js"></script>
+    <script src="js/14-gemte-karrierer-og-hjaelp.js"></script>
+    <script src="js/15-oevelser.js"></script>
+
+    <!-- Forbindelsen mellem to skærme. peerjs.min.js er et færdigt bibliotek og må ikke ændres. -->
+    <script src="peerjs.min.js"></script>
+    <script src="rum.js"></script>
+    <script src="js/16-kamp-paa-to-skaerme.js"></script>
+    <script src="js/17-styring.js"></script>
+    <script src="js/18-kampskaerm.js"></script>
+    <script src="js/19-menu-og-taster.js"></script>
+    <script src="js/20-mit-hold.js"></script>
+    <script src="js/21-start.js"></script>
+
+    <!-- Spil uden net og knappen "Ny udgave klar" -->
+    <script src="app.js"></script>
+  </body>
+</html>
