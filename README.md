@@ -15,7 +15,7 @@ Spillene er almindelige HTML- og JavaScript-filer. Der er ikke noget, der skal b
 
 Hvert spil ligger i sin egen mappe og kan køre uden de andre.
 
-## Filerne i `obby/` og `maalstorm/`
+## Filerne i hvert spil
 
 | Fil | Hvad er det? |
 | --- | --- |
@@ -48,6 +48,19 @@ Målstorm:
 - **17-20:** styring, kampskærm, menu og siden Mit hold
 - **21:** starter spillet
 
+Snetoppen:
+
+- **01:** lyd og musik
+- **02-09:** bjerget, bygninger, løjper, figurer og lifte i 3D
+- **10-19:** vejr, sæson, penge, ansatte, gæster og pistemaskiner
+- **20-29:** trafik, dyr, sommer, kendte gæster, redning og ønsker
+- **30-35:** tegning af billedet, byggeri og styring med fingre og mus
+- **36-39:** stævner, løb og Vinter-OL
+- **40-43:** panelerne og deres knapper
+- **44-45:** gemte spil og menuen
+- **46:** starter spillet og styrer grafikken
+- **47:** Spil sammen med andre
+
 ## Når du ændrer noget
 
 1. Ret filen.
@@ -56,7 +69,8 @@ Målstorm:
 
 ## Det må ikke ændres
 
-- **Navne på det, der gemmes i browseren.** Obbys navne begynder med `himmelhop.`, og Målstorms hedder `maalstorm`. Det samme gælder de korte navne inde i det gemte, fx `state.sq`. Ændres de, mister spillerne det, de har gemt.
+- **Navne på det, der gemmes i browseren.** Obbys navne begynder med `himmelhop.`, Målstorms hedder `maalstorm`, og Snetoppens begynder med `snetoppen-`. Det samme gælder de korte navne inde i det gemte, fx `state.sq`. Ændres de, mister spillerne det, de har gemt.
+- **Navnet `SAM` i Snetoppen.** Det bruges også som `window.SAM` til at se, om man er gæst i en andens spil.
 - **Beskederne mellem skærmene i multiplayer.** Ændres de, kan nye og gamle udgaver ikke spille sammen.
 
 Alt her er offentligt. Skriv derfor aldrig rigtige navne eller andre private oplysninger i filerne.

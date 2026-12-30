@@ -1,0 +1,858 @@
+/*
+  Løjper, pukler og cykelruter. En løjpe har s = punkter, w = bredde, len = længde, diff = sværhedsgrad og up = udstyr.
+  Hvert punkt har x, y, z, d = meter fra starten, tx og tz = retning og sl = stejlhed.
+  Udstyr: sne = snekanoner, net = sikkerhedsnet, puk = pukler, park = funpark, lys = lamper, arena = stævneudstyr.
+  På løjpen gemmes også kick = hop, cann = snekanoner, hopd = cykelhop og bro = træbroer.
+*/
+
+// Løjper
+// Løjpernes farver: grøn, blå, rød, sort og orange.
+const DIFFICULTY_COLORS = [0x1f8f4d, 0x1c6fd0, 0xd3222c, 0x20242a, 0xe8791c];
+
+// En løjpes normale bredde i meter.
+const PISTE_WIDTH = 9;
+
+// Gør spillerens klik til en blød løjpe og måler længde og stejlhed.
+function samplePiste(points) {
+  const curve = new three.CatmullRomCurve3(
+    points.map((p) => vector3(p[0], 0, p[1])),
+    false,
+    'centripetal',
+  );
+  const curveLength = curve.getLength();
+  const stepCount = Math.max(4, Math.round(curveLength / 1.3));
+  const samples = [];
+  let totalLength = 0;
+  curve.getSpacedPoints(stepCount).forEach((p, i, a) => {
+    samples.push({ x: p.x, z: p.z });
+  });
+  for (let k = 0; k < 14; k++) {
+    for (let i = 1; i < samples.length - 1; i++) {
+      const a = samples[i - 1];
+      const b = samples[i + 1];
+      const p = samples[i];
+      p.x = lerp(p.x, (a.x + b.x) / 2, 0.5);
+      p.z = lerp(p.z, (a.z + b.z) / 2, 0.5);
+    }
+  }
+  samples.forEach((p, i) => {
+    p.y = heightAt(p.x, p.z);
+    if (i) {
+      const q = samples[i - 1];
+      totalLength += Math.hypot(p.x - q.x, p.z - q.z, p.y - q.y);
+    }
+    p.d = totalLength;
+  });
+  samples.forEach((p, i) => {
+    const a = samples[Math.max(0, i - 1)];
+    const b = samples[Math.min(stepCount, i + 1)];
+    const tangentLength = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    p.tx = (b.x - a.x) / tangentLength;
+    p.tz = (b.z - a.z) / tangentLength;
+  });
+  const gradients = [];
+  for (let i = 0; i + 5 < samples.length; i += 2) {
+    const a = samples[i];
+    const b = samples[i + 5];
+    gradients.push((a.y - b.y) / (Math.hypot(a.x - b.x, a.z - b.z) || 1));
+  }
+  gradients.sort((a, b) => a - b);
+  const steepness = gradients.length ? gradients[Math.floor(gradients.length * 0.82)] : 0.1;
+  samples.forEach((p, i) => {
+    const a = samples[Math.max(0, i - 3)];
+    const b = samples[Math.min(samples.length - 1, i + 3)];
+    p.sl = (a.y - b.y) / (Math.hypot(a.x - b.x, a.z - b.z) || 1);
+  });
+  return { s: samples, len: totalLength, steep: steepness, diff: difficultyOf(steepness) };
+}
+
+// Ligger punktet inde på en af de andre løjper eller veje? e = ekstra afstand fra kanten
+// Ligger punktet inde på en af løjperne eller vejene? e er ekstra afstand fra kanten.
+const isInsideTrack = (x, z, others, e = 0) =>
+  others.some((o) => {
+    const m = (o.w || PISTE_WIDTH) / 2 + e;
+    return (
+      x > o.x0 - m &&
+      x < o.x1 + m &&
+      z > o.z0 - m &&
+      z < o.z1 + m &&
+      o.s.some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < m * m)
+    );
+  });
+
+// Finder en løjpes yderste kanter, så man hurtigt kan se, om noget er i nærheden.
+function setBounds(o) {
+  o.x0 = o.z0 = 1e9;
+  o.x1 = o.z1 = -1e9;
+  for (const q of o.s) {
+    o.x0 = Math.min(o.x0, q.x);
+    o.x1 = Math.max(o.x1, q.x);
+    o.z0 = Math.min(o.z0, q.z);
+    o.z1 = Math.max(o.z1, q.z);
+  }
+  return o;
+}
+
+// Lægger et bånd hen over terrænet, fx sne, spor eller vej.
+function stripMesh(
+  points,
+  totalLength,
+  heightOffset,
+  rows,
+  material,
+  drawOrder,
+  { uv = [2.2, 5], mask, fade = true, col: colorFor } = {},
+) {
+  const positions = [];
+  const textureCoords = [];
+  const colors = [];
+  const triangles = [];
+  const rowCount = rows.length;
+  points.forEach((q, i) => {
+    const e = fade ? clamp(Math.min(q.d, totalLength - q.d) / 4) : 1;
+    const pointColor = colorFor ? colorFor(q) : [1, 1, 1];
+    const row = typeof rows[0] === 'function' ? rows.map((f) => f(q)) : rows;
+    row.forEach(([sideOffset, rowHeight, opacity]) => {
+      const x = q.x - q.tz * sideOffset;
+      const z = q.z + q.tx * sideOffset;
+      positions.push(x, heightAt(x, z) + heightOffset + rowHeight * e, z);
+      textureCoords.push(sideOffset / uv[0], q.d / uv[1]);
+      colors.push(...pointColor, opacity * (mask ? mask(x, z, q) : clamp(e * 1.5)));
+    });
+    if (i) {
+      for (let j = 0; j < rowCount - 1; j++) {
+        const e = i * rowCount + j;
+        const f = e - rowCount;
+        triangles.push(f, f + 1, e, f + 1, e + 1, e);
+      }
+    }
+  });
+  const e = new three.BufferGeometry();
+  e.setAttribute('position', new three.Float32BufferAttribute(positions, 3));
+  e.setAttribute('uv', new three.Float32BufferAttribute(textureCoords, 2));
+  e.setAttribute('color', new three.Float32BufferAttribute(colors, 4));
+  e.setIndex(triangles);
+  e.computeVertexNormals();
+  const mesh = new three.Mesh(e, material);
+  mesh.receiveShadow = true;
+  mesh.renderOrder = drawOrder;
+  return mesh;
+}
+
+// Indstillinger, så et bånd ligger pænt oven på sneen uden at flimre.
+const overlayOptions = (o) => ({
+  polygonOffset: true,
+  polygonOffsetFactor: -o,
+  polygonOffsetUnits: -o * 2,
+  depthWrite: false,
+  transparent: true,
+});
+
+// Løjpefarverne som tal, så de kan bruges direkte i 3D-figurer.
+const DIFFICULTY_RGB = DIFFICULTY_COLORS.map((c) => {
+  const k = new three.Color(c);
+  return [k.r, k.g, k.b];
+});
+
+// Gør stejlhed til sværhedsgrad: 0 = grøn, 1 = blå, 2 = rød, 3 = sort.
+const difficultyOf = (v) => (v < 0.28 ? 0 : v < 0.41 ? 1 : v < 0.58 ? 2 : 3);
+
+// Færdig snekanon, som kopieres langs løjperne.
+const snowGunGeometry = buildGeometry((b) => MODELS.kanon(b));
+
+// Pukler i højre side af løjpen. Samme formel bruges til sneen og til skiløberne
+// Puklernes mål: l = længde, b = bredde, h = højde.
+const MOGUL_SIZE = { l: 4.2, b: 3.1, h: 1.05 };
+
+// Hvor på løjpen puklerne ligger, eller null hvis der ingen er.
+function mogulZone(p) {
+  const n = p.up?.puk || 0;
+  const hw = (p.w || PISTE_WIDTH) / 2;
+  return n
+    ? { a0: hw * 0.08, a1: hw - 0.3, d0: n > 1 ? 9 : p.len * 0.25, d1: n > 1 ? p.len - 15 : p.len * 0.72 }
+    : null;
+}
+
+// Pukkelens højde i et punkt på løjpen. d = hvor langt nede, a = hvor langt til siden.
+function mogulHeight(p, d, a) {
+  const z = mogulZone(p);
+  if (!z || a < z.a0 || a > z.a1 || d < z.d0 || d > z.d1) {
+    return 0;
+  }
+  const e = clamp((a - z.a0) / 0.7) * clamp((z.a1 - a) / 0.6) * clamp((d - z.d0) / 3) * clamp((z.d1 - d) / 3);
+  return (
+    e *
+    (MOGUL_SIZE.h *
+      (0.5 + 0.5 * Math.cos((d / MOGUL_SIZE.l) * 6.283) * Math.cos(((a - z.a0) / MOGUL_SIZE.b) * 6.283)) +
+      0.1)
+  );
+}
+
+// Bygger puklerne i sneen.
+function addMogulMesh(piste, points, group) {
+  const zone = mogulZone(piste);
+  if (!zone || zone.d1 - zone.d0 < 8) {
+    return;
+  }
+  const positions = [];
+  const colors = [];
+  const triangles = [];
+  const stepsAcross = Math.max(5, Math.round((zone.a1 - zone.a0) / 0.5));
+  const stepsAlong = Math.round((zone.d1 - zone.d0) / 0.6);
+  let k = 0;
+  for (let i = 0; i <= stepsAlong; i++) {
+    const d = lerp(zone.d0, zone.d1, i / stepsAlong);
+    while (k < points.length - 2 && points[k + 1].d < d) {
+      k++;
+    }
+    const p = points[k];
+    const q = points[k + 1];
+    const t = clamp((d - p.d) / (q.d - p.d || 1));
+    const centerX = lerp(p.x, q.x, t);
+    const centerZ = lerp(p.z, q.z, t);
+    const tx = lerp(p.tx, q.tx, t);
+    const tz = lerp(p.tz, q.tz, t);
+    for (let j = 0; j <= stepsAcross; j++) {
+      const sideOffset = lerp(zone.a0, zone.a1, j / stepsAcross);
+      const x = centerX - tz * sideOffset;
+      const y = centerZ + tx * sideOffset;
+      const bumpHeight = mogulHeight(piste, d, sideOffset);
+      const u = clamp(bumpHeight / MOGUL_SIZE.h);
+      positions.push(
+        x,
+        heightAt(x, y) +
+          0.34 +
+          bumpHeight -
+          (j === 0 || j === stepsAcross || i === 0 || i === stepsAlong ? 0.55 : 0),
+        y,
+      );
+      {
+        const v = j === 0 || j === stepsAcross || i < 3 || i > stepsAlong - 3 ? 1 : u;
+        colors.push(lerp(0.68, 1, v), lerp(0.78, 1, v), lerp(0.9, 1, v));
+      }
+      if (i && j) {
+        const b = i * (stepsAcross + 1) + j;
+        triangles.push(b - stepsAcross - 2, b - stepsAcross - 1, b - 1, b - stepsAcross - 1, b, b - 1);
+      }
+    }
+  }
+  const e = new three.BufferGeometry();
+  e.setAttribute('position', new three.Float32BufferAttribute(positions, 3));
+  e.setAttribute('color', new three.Float32BufferAttribute(colors, 3));
+  e.setIndex(triangles);
+  e.computeVertexNormals();
+  const mesh = new three.Mesh(
+    e,
+    addThawLayer(
+      new three.MeshLambertMaterial({ vertexColors: true, side: three.DoubleSide }),
+      group.userData.uS,
+      'løjpe',
+    ),
+  );
+  mesh.receiveShadow = true;
+  group.userData.pk = mesh.material;
+  group.add(mesh);
+}
+
+// Er det sommer? Ændrer blandt andet sø, skøjtebane og byggeplads.
+let summerMode = false;
+
+// Mountainbike-rute: jordspor med volde i svingene, hop og træbroer
+// Jordoverfladen på cykelruterne.
+const bikeTrailMaterial = new three.MeshLambertMaterial({
+  vertexColors: true,
+  color: 0x9b6a3f,
+  polygonOffset: true,
+  polygonOffsetFactor: -2,
+  polygonOffsetUnits: -4,
+  depthWrite: false,
+  transparent: true,
+});
+
+// Bygger en cykelrute med volde i svingene, hop, træbroer og startskilt.
+function bikeTrailMesh(trail, heightOffset, drawOrder) {
+  const { s: points } = trail;
+  const totalLength = trail.len;
+  const group = new three.Group();
+  const halfWidth = trail.w / 2;
+  const builder = new ModelBuilder();
+  const signColor = DIFFICULTY_COLORS[trail.ci ?? trail.diff];
+  points.forEach((q, i) => {
+    const a = points[Math.max(0, i - 3)];
+    const c = points[Math.min(points.length - 1, i + 3)];
+    q.cv = ((a.tx * c.tz - a.tz * c.tx) / Math.max(1, c.d - a.d)) * 2.5;
+  });
+  for (let k = 0; k < 3; k++) {
+    for (let i = 1; i < points.length - 1; i++) {
+      points[i].cv = (points[i - 1].cv + points[i].cv * 2 + points[i + 1].cv) / 4;
+    }
+  }
+  const bermHeight = (q, e) => Math.min(1.1, Math.max(0, -e * q.cv) * 5);
+  group.add(
+    stripMesh(
+      points,
+      totalLength,
+      0.1,
+      [
+        (q) => [-halfWidth - 1.1, -0.1, 0],
+        (q) => [-halfWidth - 0.35, 0.05 + bermHeight(q, -1), 1],
+        (q) => [-halfWidth + 0.5, 0.02 + bermHeight(q, -1) * 0.25, 1],
+        (q) => [0, 0, 1],
+        (q) => [halfWidth - 0.5, 0.02 + bermHeight(q, 1) * 0.25, 1],
+        (q) => [halfWidth + 0.35, 0.05 + bermHeight(q, 1), 1],
+        (q) => [halfWidth + 1.1, -0.1, 0],
+      ],
+      bikeTrailMaterial,
+      1 + drawOrder * 0.01,
+      {
+        mask: (x, z, q) => 1,
+        col: (q) => {
+          const k = 0.88 + hash(Math.round(q.d * 2), drawOrder, 4) * 0.24;
+          return [k, k, k];
+        },
+      },
+    ),
+  );
+  trail.hopd = [];
+  trail.bro = [];
+  const difficulty = trail.diff;
+  const pointAt = (d) => {
+    const i = clamp(Math.round((d / totalLength) * (points.length - 1)), 0, points.length - 1);
+    return points[i];
+  };
+  const besidePoint = (q, a, y) => {
+    const x = q.x - q.tz * a;
+    const z = q.z + q.tx * a;
+    return vector3(x, heightAt(x, z) + y, z);
+  };
+  const woodMaterial =
+    bikeTrailMesh.m ||
+    (bikeTrailMesh.m = new three.MeshLambertMaterial({ vertexColors: true, side: three.DoubleSide }));
+  const addDeck = (deckStart, deckEnd, deckHeight) => {
+    const deckPoints = [];
+    for (let u = deckStart; u <= deckEnd + 0.01; u += 0.24) {
+      const f = clamp(u / totalLength) * (points.length - 1);
+      const i = Math.min(points.length - 2, Math.floor(f));
+      const q = f - i;
+      const x = points[i];
+      const z = points[i + 1];
+      const p = { d: u };
+      for (const k of ['x', 'z', 'tx', 'tz']) {
+        p[k] = lerp(x[k], z[k], q);
+      }
+      deckPoints.push(p);
+    }
+    const m = stripMesh(
+      deckPoints,
+      1e9,
+      0.11,
+      [(q) => [-1.15, deckHeight(q.d), 1], (q) => [1.15, deckHeight(q.d), 1]],
+      woodMaterial,
+      0,
+      {
+        fade: false,
+        mask: () => 1,
+        col: (q) => {
+          const k = Math.floor(q.d / 0.48) % 2 ? 1 : 0.78;
+          return [0.42 * k, 0.23 * k, 0.085 * k];
+        },
+      },
+    );
+    m.castShadow = true;
+    group.add(m);
+    for (const e of [-1, 1]) {
+      for (let i = 2; i < deckPoints.length; i += 2) {
+        builder.beam(
+          besidePoint(deckPoints[i - 2], e * 1.15, deckHeight(deckPoints[i - 2].d) + 0.05),
+          besidePoint(deckPoints[i], e * 1.15, deckHeight(deckPoints[i].d) + 0.05),
+          0.09,
+          0x5f3b25,
+        );
+      }
+    }
+  };
+  for (let d = 16, k = 0; d < totalLength - 16; d += difficulty > 1 ? 21 : 27, k++) {
+    const q = pointAt(d);
+    if (Math.abs(q.cv) > 0.11) {
+      continue;
+    }
+    if (difficulty && k % 3 === 1 && d < totalLength - 24) {
+      const deckEnd = d + 11;
+      const deckHeight = (u) => 1.05 * clamp(Math.min(u - d, deckEnd - u) / 2.6);
+      trail.bro.push([d, deckEnd]);
+      addDeck(d, deckEnd, deckHeight);
+      for (let u = d + 2.6; u < deckEnd - 1; u += 2.9) {
+        const r = pointAt(u);
+        for (const e of [-1, 1]) {
+          builder.beam(
+            besidePoint(r, e * 0.95, -0.3),
+            besidePoint(r, e * 0.95, deckHeight(u)),
+            0.09,
+            0x5f3b25,
+          );
+        }
+      }
+    } else {
+      trail.hopd.push(d);
+      addDeck(d - 2.6, d, (u) => (0.75 * (u - d + 2.6)) / 2.6);
+      const r = pointAt(d);
+      for (const e of [-1, 0, 1]) {
+        builder.beam(besidePoint(r, e * 0.95, -0.2), besidePoint(r, e * 0.95, 0.7), 0.08, 0x5f3b25);
+      }
+    }
+  }
+  let nextPost = 5;
+  for (const q of points) {
+    if (q.d >= nextPost) {
+      nextPost += 13;
+      for (const e of [-1, 1]) {
+        const c = besidePoint(q, e * (halfWidth + 0.9), 0);
+        builder.cyl(0.06, 0.07, 0.9, c.x, c.y - 0.1, c.z, 0xc9a877, 5);
+        builder.cyl(0.075, 0.075, 0.24, c.x, c.y + 0.68, c.z, signColor, 5);
+      }
+    }
+  }
+  {
+    const q = pointAt(3);
+    const yaw = Math.atan2(q.tx, q.tz);
+    for (const e of [-1, 1]) {
+      const c = besidePoint(q, e * (halfWidth + 1.2), -0.3);
+      builder.cyl(0.12, 0.14, 4, c.x, c.y, c.z, 0x6b4426, 7);
+    }
+    const c = besidePoint(q, 0, 3.3);
+    builder.rb(trail.w + 2.9, 0.9, 0.18, c.x, c.y - 0.2, c.z, signColor, 0.08, yaw);
+    builder.rb(trail.w + 1.5, 0.16, 0.24, c.x, c.y + 0.18, c.z, 0xffffff, 0.03, yaw);
+  }
+  const m = new three.Mesh(builder.geo(), modelMaterial);
+  m.castShadow = m.receiveShadow = true;
+  group.add(m);
+  return group;
+}
+
+// Bygger en løjpe med kanter, skispor og alt købt udstyr.
+function pisteMesh(piste, heightOffset = 0.2, isPreview, others = [], drawOrder = 0) {
+  if (piste.mtb && !isPreview) {
+    return bikeTrailMesh(piste, heightOffset, drawOrder);
+  }
+  const { s: points } = piste;
+  const difficulty = piste.ci ?? piste.diff;
+  const upgrades = piste.up || {};
+  const group = new three.Group();
+  const halfWidth = (piste.w || PISTE_WIDTH) / 2;
+  const totalLength = piste.len;
+  const addStrip = (rows, m, o, x) => {
+    const h = stripMesh(points, totalLength, heightOffset, rows, m, o + drawOrder * 0.01, x);
+    group.add(h);
+    return h;
+  };
+  group.userData.spor = [];
+  group.userData.kant = [];
+  piste.cann = [];
+  const groomedMaterial = new three.MeshLambertMaterial({
+    vertexColors: true,
+    normalMap: groomedNormalMap,
+    normalScale: new three.Vector2(0.75, 0.75),
+    opacity: isPreview ? 0.85 : 1,
+    ...overlayOptions(2),
+  });
+  group.userData.m = groomedMaterial;
+  const snowLine = (group.userData.uS = { value: isPreview ? -20 : (piste.uS ?? -20) });
+  addThawLayer(groomedMaterial, snowLine, 'løjpe');
+  group.userData.fl = addStrip(
+    [
+      [-halfWidth - 2, -0.1, 0],
+      [-halfWidth - 1.1, 0.2, 0.55],
+      [-halfWidth - 0.4, 0.34, 1],
+      [-halfWidth + 0.5, 0.06, 1],
+      [-halfWidth * 0.55, 0, 1],
+      [0, 0, 1],
+      [halfWidth * 0.55, 0, 1],
+      [halfWidth - 0.5, 0.06, 1],
+      [halfWidth + 0.4, 0.34, 1],
+      [halfWidth + 1.1, 0.2, 0.55],
+      [halfWidth + 2, -0.1, 0],
+    ],
+    groomedMaterial,
+    1,
+  );
+  if (isPreview) {
+    const m = new three.MeshBasicMaterial({ toneMapped: false, vertexColors: true, ...overlayOptions(3) });
+    addStrip(
+      [
+        [-halfWidth, 0.1, 0.5],
+        [-halfWidth * 0.5, 0.05, 0.38],
+        [0, 0.05, 0.38],
+        [halfWidth * 0.5, 0.05, 0.38],
+        [halfWidth, 0.1, 0.5],
+      ],
+      m,
+      2,
+      { col: (q) => DIFFICULTY_RGB[difficultyOf(q.sl)], mask: () => 1 },
+    );
+  } else {
+    const trackMaterial = new three.MeshBasicMaterial({
+      toneMapped: false,
+      vertexColors: true,
+      color: 0x7fa3cf,
+      ...overlayOptions(3),
+    });
+    addThawLayer(trackMaterial, snowLine, 'spor');
+    for (let t = 0; t < 5; t++) {
+      const A = halfWidth * (0.35 + hash(t, drawOrder, 1) * 0.45);
+      const F = 0.17 + hash(t, drawOrder, 2) * 0.16;
+      const O = hash(t, drawOrder, 3) * 6;
+      const trackOffset = (hash(t, drawOrder, 4) - 0.5) * halfWidth * 0.9;
+      const F2 = F * (1.7 + hash(t, drawOrder, 5) * 0.5);
+      for (const e of [-0.16, 0.16]) {
+        const f = (q) =>
+          clamp(
+            trackOffset + Math.sin(q.d * F + O) * A * 0.65 + Math.sin(q.d * F2 + O * 3) * A * 0.35,
+            -halfWidth + 0.7,
+            halfWidth - 0.7,
+          ) + e;
+        const trackOpacity = (q) => 0.3 + 0.2 * Math.sin(q.d * 0.21 + t * 2);
+        group.userData.spor.push(
+          addStrip(
+            [(q) => [f(q) - 0.06, 0.05, trackOpacity(q)], (q) => [f(q) + 0.06, 0.05, trackOpacity(q)]],
+            trackMaterial,
+            2,
+          ),
+        );
+      }
+    }
+  }
+  const crossesItself = (x, z, d, m) => {
+    for (let i = 0; i < points.length; i += 2) {
+      const c = points[i];
+      if (Math.abs(c.d - d) > halfWidth * 2.4 && (c.x - x) ** 2 + (c.z - z) ** 2 < (halfWidth - m) ** 2) {
+        return true;
+      }
+    }
+    return false;
+  };
+  const edgeMaterial = new three.MeshBasicMaterial({
+    toneMapped: false,
+    vertexColors: true,
+    color: DIFFICULTY_COLORS[difficulty],
+    ...overlayOptions(4),
+  });
+  const edgeMask = (x, z, q) =>
+    isInsideTrack(x, z, others, -0.2) || (q && crossesItself(x, z, q.d, 0.3)) ? 0 : 1;
+  for (const e of [-1, 1]) {
+    group.userData.kant.push(
+      addStrip(
+        [
+          [e * (halfWidth + 0.1) - 0.17, 0.3, 0.85],
+          [e * (halfWidth + 0.1) + 0.17, 0.36, 0.85],
+        ],
+        edgeMaterial,
+        3,
+        { mask: edgeMask },
+      ),
+    );
+  }
+  piste.kick = [];
+  if (!isPreview && upgrades.puk) {
+    addMogulMesh(piste, points, group);
+  }
+  if (!isPreview) {
+    const builder = new ModelBuilder();
+    const lamps = new ModelBuilder();
+    const mogulArea = mogulZone(piste);
+    let nextPole = mogulArea ? mogulArea.d0 : 1e9;
+    let poleCount = 0;
+    let nextParkItem = Math.min(16, totalLength * 0.24);
+    let parkItemCount = 0;
+    const parkGap = Math.min(upgrades.park > 1 ? 19 : 27, Math.max(6, totalLength * 0.22));
+    const parkEnd = Math.min(14, totalLength * 0.25);
+    let nextMarker = 3;
+    let nextGun = 16;
+    let nextLamp = 8;
+    let k = 0;
+    const gunGap = upgrades.sne ? 72 / upgrades.sne : 1e9;
+    points.forEach((q, i) => {
+      const besidePiste = (e, o) => {
+        const x = q.x - q.tz * e * (halfWidth + o);
+        const z = q.z + q.tx * e * (halfWidth + o);
+        return [x, heightAt(x, z), z, isInsideTrack(x, z, others, 0.3) || crossesItself(x, z, q.d, -0.2)];
+      };
+      if (q.d >= nextMarker) {
+        nextMarker += 8;
+        for (const e of [-1, 1]) {
+          const [x, y0, z, isBlocked] = besidePiste(e, 0.5);
+          const y = y0 + 0.2;
+          if (isBlocked) {
+            continue;
+          }
+          builder.cyl(0.07, 0.07, 1.3, x, y - 0.2, z, 0xf2f4f5, 6);
+          builder.cap(0.15, 0.65, x, y + 1.45, z, DIFFICULTY_COLORS[difficulty]);
+          builder.cyl(0.155, 0.155, 0.14, x, y + 1.4, z, SNOW, 8);
+        }
+      }
+      if (upgrades.sne && q.d >= nextGun && q.d < totalLength - 6) {
+        nextGun += gunGap;
+        const e = k++ % 2 ? 1 : -1;
+        const [x, y, z, isBlocked] = besidePiste(e, 2.2);
+        if (!isBlocked) {
+          const ry = Math.atan2(q.tz * e, -q.tx * e) + 0;
+          const dx = q.tz * e;
+          const dz = -q.tx * e;
+          const a = Math.atan2(dx, dz);
+          builder.merge(snowGunGeometry, x, y, z, a);
+          piste.cann.push({ x, y, z, r: a });
+        }
+      }
+      // Pukkelpist: orange stokke langs skellet og et skilt ved starten
+      if (mogulArea && q.d >= nextPole && q.d <= mogulArea.d1) {
+        nextPole += 7;
+        const a = mogulArea.a0 - 0.25;
+        const x = q.x - q.tz * a;
+        const z = q.z + q.tx * a;
+        const y = heightAt(x, z);
+        builder.cyl(0.05, 0.05, 1.5, x, y, z, 0xe8791c, 5);
+        if (!poleCount++) {
+          const [X, Y0, Z, isBlocked] = besidePiste(1, 1.1);
+          const yaw = Math.atan2(q.tx, q.tz);
+          if (!isBlocked) {
+            builder.cyl(0.07, 0.07, 2.8, X, Y0, Z, 0x39424a, 6);
+            builder.rb(1.5, 1, 0.12, X, Y0 + 1.9, Z, 0xe8791c, 0.06, yaw);
+            for (const m of [-0.45, 0, 0.45]) {
+              builder.rb(
+                0.4,
+                0.36,
+                0.18,
+                X + Math.cos(yaw) * m,
+                Y0 + 2.1 + (m ? 0 : 0.18),
+                Z - Math.sin(yaw) * m,
+                0xffffff,
+                0.14,
+                yaw,
+              );
+            }
+          }
+        }
+      }
+      // Funpark: hop og rails
+      if (upgrades.park && q.d >= nextParkItem && q.d < totalLength - parkEnd) {
+        nextParkItem += parkGap;
+        const o = upgrades.puk ? -halfWidth * 0.48 : (parkItemCount % 2 ? 1 : -1) * halfWidth * 0.38;
+        const jumpHeight = upgrades.park > 1 && parkItemCount % 3 === 1 ? 2 : 1.4;
+        const halfSpan = 1.7;
+        const rampLength = 3.8;
+        if (parkItemCount++ % 3 === 2) {
+          const x = q.x - q.tz * o;
+          const z = q.z + q.tx * o;
+          const x2 = x + q.tx * 6;
+          const z2 = z + q.tz * 6;
+          const a = vector3(x, heightAt(x, z) + 0.95, z);
+          const e = vector3(x2, heightAt(x2, z2) + 0.95, z2);
+          builder.beam(a, e, 0.12, [0xe05592, 0x17a2a8, 0xf0b323][parkItemCount % 3]);
+          for (const p of [a, e, a.clone().lerp(e, 0.5)]) {
+            builder.cyl(0.09, 0.09, 1.2, p.x, p.y - 1.2, p.z, 0x39424a, 6);
+          }
+        } else {
+          const rampPoint = (f, e, h) => {
+            const x = q.x + q.tx * f - q.tz * (o + e);
+            const z = q.z + q.tz * f + q.tx * (o + e);
+            return vector3(x, heightAt(x, z) + h, z);
+          };
+          const a = rampPoint(-rampLength, -halfSpan, 0.15);
+          const c = rampPoint(-rampLength, halfSpan, 0.15);
+          const d = rampPoint(0, -halfSpan, jumpHeight);
+          const f = rampPoint(0, halfSpan, jumpHeight);
+          const d0 = rampPoint(0, -halfSpan, -0.2);
+          const f0 = rampPoint(0, halfSpan, -0.2);
+          const A = new three.Color(0xf7fbff);
+          const sideColor = new three.Color([0xe8791c, 0x1c6fd0, 0xe05592][parkItemCount % 3]);
+          for (const t of [
+            [a, c, f],
+            [a, f, d],
+          ]) {
+            builder.tri(t[0], t[1], t[2], A, A, A);
+            builder.tri(t[0], t[2], t[1], A, A, A);
+          }
+          for (const t of [
+            [d, f, f0],
+            [d, f0, d0],
+            [a, d, d0],
+            [c, f0, f],
+          ]) {
+            builder.tri(t[0], t[1], t[2], sideColor, sideColor, sideColor);
+            builder.tri(t[0], t[2], t[1], sideColor, sideColor, sideColor);
+          }
+          builder.beam(a.clone(), d.clone(), 0.08, sideColor);
+          builder.beam(c.clone(), f.clone(), 0.08, sideColor);
+          const u = d.clone();
+          const v = f.clone();
+          builder.beam(u, v, 0.09, sideColor);
+          for (const p of [d, f]) {
+            builder.cyl(0.05, 0.05, 2.4, p.x, p.y - 0.4, p.z, 0x39424a, 5);
+            builder.box(
+              0.06,
+              0.6,
+              0.9,
+              p.x + q.tx * 0.4,
+              p.y + 1.4,
+              p.z + q.tz * 0.4,
+              sideColor,
+              Math.atan2(q.tx, q.tz),
+            );
+          }
+          piste.kick.push({ d: q.d, o, h: jumpHeight });
+        }
+      }
+      if (upgrades.park && i === 1) {
+        const yaw = Math.atan2(q.tx, q.tz);
+        const halfSpan = halfWidth + 0.8;
+        let portalTop = q.y + 3.8;
+        for (const e of [-1, 1]) {
+          const X = q.x - q.tz * e * halfSpan;
+          const Z = q.z + q.tx * e * halfSpan;
+          const y = heightAt(X, Z);
+          builder.cyl(0.3, 0.34, portalTop - y + 0.8, X, y - 0.6, Z, e > 0 ? 0xe05592 : 0x17a2a8, 10);
+        }
+        builder.rb(halfSpan * 2 + 0.6, 0.9, 0.45, q.x, portalTop - 0.5, q.z, 0xe05592, 0.2, yaw);
+        for (let k = 0; k < 7; k++) {
+          builder.box(
+            halfSpan * 0.16,
+            0.4,
+            0.52,
+            q.x - q.tz * (k - 3) * halfSpan * 0.27,
+            portalTop - 0.25,
+            q.z + q.tx * (k - 3) * halfSpan * 0.27,
+            [0xffffff, 0xf0b323, 0x17a2a8][k % 3],
+            yaw,
+          );
+        }
+      }
+      if (upgrades.arena && (i === 2 || i === points.length - 5)) {
+        const F = i > 2;
+        const yaw = Math.atan2(q.tx, q.tz);
+        const halfSpan = halfWidth + 1;
+        const placeBeside = (x, f) => {
+          const X = q.x + q.tx * f - q.tz * x;
+          const Z = q.z + q.tz * f + q.tx * x;
+          return [X, heightAt(X, Z), Z];
+        };
+        const portalTop = Math.max(placeBeside(-halfSpan, 0)[1], placeBeside(halfSpan, 0)[1], q.y) + 4.6;
+        for (const e of [-1, 1]) {
+          const [x, y, z] = placeBeside(e * halfSpan, 0);
+          builder.cyl(0.16, 0.2, portalTop - y + 1, x, y - 1, z, F ? 0xd3222c : 0x1c6fd0, 8);
+        }
+        builder.rb(
+          halfSpan * 2 + 0.6,
+          1.35,
+          0.3,
+          q.x,
+          portalTop - 1,
+          q.z,
+          F ? 0xd3222c : 0x1c6fd0,
+          0.12,
+          yaw,
+        );
+        for (let k = 0; k < (F ? 10 : 0); k++) {
+          for (let m = 0; m < 2; m++) {
+            builder.box(
+              halfSpan * 0.18,
+              0.3,
+              0.36,
+              q.x - q.tz * (k - 4.5) * halfSpan * 0.19,
+              portalTop - 0.95 + m * 0.32,
+              q.z + q.tx * (k - 4.5) * halfSpan * 0.19,
+              (k + m) % 2 ? 0x20242a : 0xffffff,
+              yaw,
+            );
+          }
+        }
+        if (!F) {
+          builder.rb(halfSpan * 1.2, 0.35, 0.36, q.x, portalTop - 0.5, q.z, 0xffffff, 0.08, yaw);
+        }
+        if (F) {
+          for (let k = 0; k < 4; k++) {
+            const [x, y, z] = placeBeside(halfWidth + 3.2 + k * 1.05, -5);
+            builder.rb(1.05, 0.55 + k * 0.6, 9, x, y - 0.2, z, k % 2 ? 0xb9c0c5 : 0xd5dade, 0.05, yaw);
+            for (let m = 0; m < 8; m++) {
+              if (hash(k, m, 3) > 0.25) {
+                const [x2, , z2] = placeBeside(halfWidth + 3.2 + k * 1.05, -8.7 + m * 1.05);
+                addPerson(
+                  builder,
+                  x2,
+                  y + 0.35 + k * 0.6,
+                  z2,
+                  yaw + Math.PI / 2,
+                  [0xd3222c, 0x1c6fd0, 0xf0b323, 0x1f8f4d, 0x7a3fa0, 0xe8791c][(k * 3 + m) % 6],
+                );
+              }
+            }
+          }
+          const [x, y, z] = placeBeside(-halfWidth - 3.5, -2);
+          builder.cyl(0.14, 0.14, 5.6, x, y - 0.5, z, 0x39424a, 7);
+          builder.rb(3.6, 2.3, 0.35, x, y + 3, z, 0x20242a, 0.1, yaw + 2.6);
+          lamps.box(3, 0.3, 0.42, x, y + 4.5, z, SNOW, yaw + 2.6);
+          lamps.box(3, 0.22, 0.42, x, y + 3.9, z, SNOW, yaw + 2.6);
+          lamps.box(3, 0.22, 0.42, x, y + 3.4, z, SNOW, yaw + 2.6);
+        } else {
+          const [x, y, z] = placeBeside(-halfWidth - 3, -1);
+          builder.rb(3, 2.7, 3, x, y - 0.2, z, 0xf0f2f4, 0.12, yaw);
+          builder.rb(3.4, 0.45, 3.4, x, y + 2.5, z, SNOW, 0.18, yaw);
+        }
+      }
+      if (upgrades.lys && q.d >= nextLamp) {
+        nextLamp += 20;
+        const e = ((nextLamp / 20) | 0) % 2 ? 1 : -1;
+        const [x, y, z, isBlocked] = besidePiste(e, 1.7);
+        if (!isBlocked) {
+          builder.cyl(0.09, 0.14, 7, x, y - 0.3, z, 0x5c6a74, 7);
+          builder.rb(
+            1.1,
+            0.3,
+            0.6,
+            x + q.tz * e * 0.5,
+            y + 6.6,
+            z - q.tx * e * 0.5,
+            0x39424a,
+            0.08,
+            Math.atan2(q.tx, q.tz),
+          );
+          lamps.box(
+            0.9,
+            0.12,
+            0.45,
+            x + q.tz * e * 0.5,
+            y + 6.5,
+            z - q.tx * e * 0.5,
+            SNOW,
+            Math.atan2(q.tx, q.tz),
+          );
+        }
+      }
+      if (upgrades.net && i && i % 2 === 0 && q.d % 46 < 24) {
+        for (const e of [-1, 1]) {
+          const [x, y, z, isBlocked] = besidePiste(e, 1.1);
+          const p = points[i - 2];
+          const x0 = p.x - p.tz * e * (halfWidth + 1.1);
+          const z0 = p.z + p.tx * e * (halfWidth + 1.1);
+          const y0 = heightAt(x0, z0);
+          if (isBlocked || isInsideTrack(x0, z0, others, 0.3) || crossesItself(x0, z0, p.d, -0.2)) {
+            continue;
+          }
+          builder.cyl(0.05, 0.05, 1.5, x, y, z, 0xd3222c, 5);
+          for (const h of [0.35, 0.8, 1.25]) {
+            builder.beam(vector3(x0, y0 + h, z0), vector3(x, y + h, z), 0.025, 0xe0353f);
+          }
+          builder.beam(vector3(x0, y0 + 0.35, z0), vector3(x, y + 1.25, z), 0.02, 0xe0353f);
+          builder.beam(vector3(x0, y0 + 1.25, z0), vector3(x, y + 0.35, z), 0.02, 0xe0353f);
+        }
+      }
+    });
+    if (builder.p.length) {
+      const m = new three.Mesh(builder.geo(), modelMaterial);
+      m.castShadow = true;
+      group.add(m);
+    }
+    if (lamps.p.length) {
+      group.add(new three.Mesh(lamps.geo(), windowMaterial));
+    }
+  }
+  return group;
+}

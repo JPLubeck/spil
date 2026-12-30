@@ -1,52 +1,187 @@
 <!DOCTYPE html>
-<html lang="da"><head><meta charset="utf-8">
-<link rel="manifest" href="manifest.json">
-<link rel="icon" type="image/png" href="ikon-192.png">
-<link rel="apple-touch-icon" href="ikon-180.png">
-<meta name="theme-color" content="#1f7fd6">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Snetoppen">
-<meta name="robots" content="noindex">
-<title>Snetoppen</title>
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<link rel="stylesheet" href="font.css">
-<link rel="stylesheet" href="style.css">
-</head><body>
-<canvas id="c" aria-label="Skisportsstedet i 3D"></canvas><div id="storm" hidden><i></i><i></i></div>
-<div id="menu">
-  <header><h1>Snetoppen</h1><p>Byg dit eget skisportssted</p></header>
-  <div class="pick"><div id="mtabs" class="tabs two"><button data-mt="fri">Fri leg</button><button data-mt="baner">Baner med mål</button></div><div id="resorts"></div>
-  <button id="play" class="go" disabled>Henter bjerget …</button>
-  <button id="samO">Spil sammen med andre</button>
-  <div id="spilK" hidden><button id="spilO" class="txt">Omdøb</button><button id="spilS" class="txt">Slet spillet</button></div><button id="fresh" class="txt" hidden>Start banen forfra</button></div>
-</div>
-<div id="hud" hidden>
-  <div class="top">
-    <button class="chip" data-open="eco"><i data-i="coin"></i><b id="hM"></b></button>
-    <button class="chip" data-open="gst"><i data-i="guest"></i><b id="hG"></b><i data-i="star"></i><b id="hR"></b></button>
-    <button class="chip" data-open="sæson" aria-label="Sæson og vejr"><i data-i="sun" id="hW"></i><b id="hT"></b></button>
-  </div>
-  <div class="row2"><button id="tip"></button>
-  <div id="spd" role="group" aria-label="Hastighed"><button data-s="0" aria-label="Pause"><i data-i="pause"></i></button><button data-s="1">1×</button><button data-s="2">2×</button><button data-s="5">5×</button></div></div>
-  <button id="samK" hidden></button>
-  <div id="toast" role="status"></div>
-  <div id="hov" hidden></div><div id="race" hidden><div class="rh"><div><b id="rN"></b><strong id="rT"></strong></div><button id="rB">Stop</button></div><ol id="rL"></ol><div id="rE" hidden><i></i></div><p id="rI"></p></div>
-  <div id="tool" hidden><p id="tT"></p><div id="tS"></div><p id="tE"></p><div id="tB"></div></div>
-  <section id="sheet" hidden><div class="hd"><h2 id="sH"></h2><button id="sX" aria-label="Luk"><i data-i="x"></i></button></div><div id="sB"></div></section>
-  <nav id="dock"><button data-open="eco"><i data-i="chart"></i>Økonomi</button><button data-open="stf"><i data-i="staff"></i>Ansatte</button><button data-open="bld" class="main"><i data-i="hammer"></i>Byg</button><button data-open="gst"><i data-i="smile"></i>Gæster</button><button data-open="set"><i data-i="gear"></i>Mere</button></nav>
-</div>
-<style>#menu>.pick{min-height:0;overflow-y:auto;touch-action:pan-y}#menu>header{flex:none}@media(max-height:640px){#menu header{padding:10px 20px 8px}#menu h1{font-size:40px}#menu header p{display:none}}#sam{position:fixed;inset:0;display:grid;place-items:center;background:#1c2b2a8c;padding:12px;z-index:9}#sam>div{background:#fff;border-radius:22px;padding:14px 18px 18px;width:min(460px,100%);max-height:100%;overflow-y:auto;touch-action:pan-y;display:grid;gap:12px}#sam header{display:flex;justify-content:space-between;align-items:center}#sam h2{font:700 32px/1.1 "Barlow Condensed",sans-serif}#sam button{border-radius:12px;background:#eef3f2;font-weight:600;padding:0 14px}#sam .go{background:var(--red);color:#fff;font-weight:700;min-height:52px}#sam [aria-pressed=true]{background:#1c2b2a;color:#fff}
-#samF,#samD,.rumf>div,.rumf form{display:grid;gap:10px}#sam label{display:grid;gap:4px;font-weight:600}#sam input{min-height:48px;width:100%;border:2px solid var(--line);border-radius:12px;padding:6px 12px;font:inherit;font-weight:700;background:#fff;color:inherit;user-select:text;-webkit-user-select:text}.rumr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}#rumkode{font-size:22px!important;letter-spacing:.14em;text-align:center;text-transform:uppercase}.rumk{font:700 56px/1 "Barlow Condensed",sans-serif;letter-spacing:.1em;user-select:text;-webkit-user-select:text}.rumv{margin-top:8px;font-weight:700}
-#samM,#samDa,#samMa,#samB{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}#samB button{padding:4px 6px;line-height:1.15}.samv{font:700 34px/1.1 "Barlow Condensed",sans-serif;margin-bottom:6px}#samK{display:block;margin:0 auto;background:#1c2b2ae6;color:#fff;border-radius:14px;padding:0 14px;font-weight:600;font-size:14px;min-height:40px}#samO{border-radius:14px;background:#eef3f2;font-weight:700;min-height:48px}#samK:not([hidden])~#toast{top:166px}@media(min-width:900px){#samK{margin:0 0 0 20px}}</style>
-<div id="sam" hidden><div role="dialog" aria-labelledby="samH"><header><h2 id="samH">Spil sammen</h2><button id="samX">Luk</button></header>
-<button id="samIg" hidden>Gå tilbage til det sidste rum</button><div id="samT"></div><div id="samR"></div><p id="samG" hidden></p>
-<div id="samF" hidden><div id="samM"><button data-f="sammen">Byg sammen</button><button data-f="dyst">Dyst</button></div><p id="samS"></p><div id="samD"><b>Bjerg</b><div id="samB"></div><b>Hvor længe</b><div id="samDa"></div><b>Hvem vinder</b><div id="samMa"></div><p id="samI"></p></div><button id="samGo" class="go">Start</button></div>
-<button id="samMe" hidden>Gå til menuen</button></div></div>
-<script src="three.min.js"></script>
-<script src="sound.js"></script>
-<script src="world.js"></script>
-<script src="peerjs.min.js"></script><script src="net.js"></script>
-<script src="game.js"></script>
-<script src="app.js"></script>
-</body></html>
+<html lang="da">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="manifest" href="manifest.json" />
+    <link rel="icon" type="image/png" href="ikon-192.png" />
+    <link rel="apple-touch-icon" href="ikon-180.png" />
+    <meta name="theme-color" content="#1f7fd6" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Snetoppen" />
+    <meta name="robots" content="noindex" />
+    <title>Snetoppen</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+    <link rel="stylesheet" href="font.css" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <canvas id="c" aria-label="Skisportsstedet i 3D"></canvas>
+    <!-- Snestorm -->
+    <div id="storm" hidden><i></i><i></i></div>
+
+    <!-- Menuen -->
+    <div id="menu">
+      <header>
+        <h1>Snetoppen</h1>
+        <p>Byg dit eget skisportssted</p>
+      </header>
+      <div class="pick">
+        <div id="mtabs" class="tabs two">
+          <button data-mt="fri">Fri leg</button><button data-mt="baner">Baner med mål</button>
+        </div>
+        <div id="resorts"></div>
+        <button id="play" class="go" disabled>Henter bjerget …</button>
+        <button id="samO">Spil sammen med andre</button>
+        <div id="spilK" hidden>
+          <button id="spilO" class="txt">Omdøb</button><button id="spilS" class="txt">Slet spillet</button>
+        </div>
+        <button id="fresh" class="txt" hidden>Start banen forfra</button>
+      </div>
+    </div>
+
+    <!-- Alt, der ligger oven på billedet, mens man spiller -->
+    <div id="hud" hidden>
+      <div class="top">
+        <button class="chip" data-open="eco"><i data-i="coin"></i><b id="hM"></b></button>
+        <button class="chip" data-open="gst"><i data-i="guest"></i><b id="hG"></b><i data-i="star"></i><b id="hR"></b></button>
+        <button class="chip" data-open="sæson" aria-label="Sæson og vejr"><i data-i="sun" id="hW"></i><b id="hT"></b></button>
+      </div>
+      <div class="row2">
+        <button id="tip"></button>
+        <div id="spd" role="group" aria-label="Hastighed">
+          <button data-s="0" aria-label="Pause"><i data-i="pause"></i></button><button data-s="1">1×</button
+          ><button data-s="2">2×</button><button data-s="5">5×</button>
+        </div>
+      </div>
+      <button id="samK" hidden></button>
+      <div id="toast" role="status"></div>
+      <div id="hov" hidden></div>
+      <!-- Løb -->
+      <div id="race" hidden>
+        <div class="rh">
+          <div><b id="rN"></b><strong id="rT"></strong></div>
+          <button id="rB">Stop</button>
+        </div>
+        <ol id="rL"></ol>
+        <div id="rE" hidden><i></i></div>
+        <p id="rI"></p>
+      </div>
+
+      <!-- Byggeværktøjet -->
+      <div id="tool" hidden>
+        <p id="tT"></p>
+        <div id="tS"></div>
+        <p id="tE"></p>
+        <div id="tB"></div>
+      </div>
+
+      <!-- Panelet med økonomi, ansatte, byggeri og meget andet -->
+      <section id="sheet" hidden>
+        <div class="hd">
+          <h2 id="sH"></h2>
+          <button id="sX" aria-label="Luk"><i data-i="x"></i></button>
+        </div>
+        <div id="sB"></div>
+      </section>
+
+      <!-- Knapperne nederst -->
+      <nav id="dock">
+        <button data-open="eco"><i data-i="chart"></i>Økonomi</button
+        ><button data-open="stf"><i data-i="staff"></i>Ansatte</button
+        ><button data-open="bld" class="main"><i data-i="hammer"></i>Byg</button
+        ><button data-open="gst"><i data-i="smile"></i>Gæster</button><button data-open="set"><i data-i="gear"></i>Mere</button>
+      </nav>
+    </div>
+
+    <!-- Spil sammen med andre -->
+    <div id="sam" hidden>
+      <div role="dialog" aria-labelledby="samH">
+        <header>
+          <h2 id="samH">Spil sammen</h2>
+          <button id="samX">Luk</button>
+        </header>
+        <button id="samIg" hidden>Gå tilbage til det sidste rum</button>
+        <div id="samT"></div>
+        <div id="samR"></div>
+        <p id="samG" hidden></p>
+        <div id="samF" hidden>
+          <div id="samM"><button data-f="sammen">Byg sammen</button><button data-f="dyst">Dyst</button></div>
+          <p id="samS"></p>
+          <div id="samD">
+            <b>Bjerg</b>
+            <div id="samB"></div>
+            <b>Hvor længe</b>
+            <div id="samDa"></div>
+            <b>Hvem vinder</b>
+            <div id="samMa"></div>
+            <p id="samI"></p>
+          </div>
+          <button id="samGo" class="go">Start</button>
+        </div>
+        <button id="samMe" hidden>Gå til menuen</button>
+      </div>
+    </div>
+
+    <!-- Færdigt bibliotek til 3D. Må ikke ændres. -->
+    <script src="three.min.js"></script>
+
+    <!-- Lyd og 3D-verden. Alle filer i js skal indlæses i denne rækkefølge, for de bygger oven på hinanden. -->
+    <script src="js/01-lyd.js"></script>
+    <script src="js/02-verden-og-lys.js"></script>
+    <script src="js/03-modelbygger.js"></script>
+    <script src="js/04-bygninger.js"></script>
+    <script src="js/05-terraen.js"></script>
+    <script src="js/06-loejper.js"></script>
+    <script src="js/07-veje-hop-og-pynt.js"></script>
+    <script src="js/08-figurer.js"></script>
+    <script src="js/09-lifte-og-kamera.js"></script>
+
+    <!-- Forbindelsen mellem skærmene. peerjs.min.js er et færdigt bibliotek og må ikke ændres. -->
+    <script src="peerjs.min.js"></script>
+    <script src="rum.js"></script>
+
+    <!-- Selve spillet -->
+    <script src="js/10-grundtal-og-vejr.js"></script>
+    <script src="js/11-saeson-og-sne.js"></script>
+    <script src="js/12-baner-og-medaljer.js"></script>
+    <script src="js/13-offpiste-og-laviner.js"></script>
+    <script src="js/14-penge-og-ruter.js"></script>
+    <script src="js/15-veje-net-og-ansatte.js"></script>
+    <script src="js/16-jord-og-byggeri.js"></script>
+    <script src="js/17-gaester.js"></script>
+    <script src="js/18-reklame-og-foelg-gaest.js"></script>
+    <script src="js/19-pistemaskiner-rival-og-show.js"></script>
+    <script src="js/20-trafik.js"></script>
+    <script src="js/21-dyr-og-sommer.js"></script>
+    <script src="js/22-kendte-gaester.js"></script>
+    <script src="js/23-gaa-og-besoege.js"></script>
+    <script src="js/24-skihold-og-valg.js"></script>
+    <script src="js/25-gaesternes-bevaegelser.js"></script>
+    <script src="js/26-redning.js"></script>
+    <script src="js/27-lifte-og-dagens-gang.js"></script>
+    <script src="js/28-pynt-og-liv-i-byen.js"></script>
+    <script src="js/29-oensker-og-skilte.js"></script>
+    <script src="js/30-lys-og-billede.js"></script>
+    <script src="js/31-byggevaerktoej.js"></script>
+    <script src="js/32-hoejdekort.js"></script>
+    <script src="js/33-byg-tjek.js"></script>
+    <script src="js/34-tegn-og-byg.js"></script>
+    <script src="js/35-fingre-og-mus.js"></script>
+    <script src="js/36-staevner-og-ol.js"></script>
+    <script src="js/37-loeb-regler.js"></script>
+    <script src="js/38-loeb-i-gang.js"></script>
+    <script src="js/39-loeber-taet-paa.js"></script>
+    <script src="js/40-panel-dele.js"></script>
+    <script src="js/41-byg-menu.js"></script>
+    <script src="js/42-paneler.js"></script>
+    <script src="js/43-panel-knapper.js"></script>
+    <script src="js/44-gem-og-hent.js"></script>
+    <script src="js/45-menu.js"></script>
+    <script src="js/46-motor-og-grafik.js"></script>
+    <script src="js/47-spil-sammen.js"></script>
+
+    <!-- Spil uden net og knappen "Ny udgave klar" -->
+    <script src="app.js"></script>
+  </body>
+</html>
