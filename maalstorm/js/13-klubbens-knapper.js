@@ -202,7 +202,8 @@ const ACTIONS = {
     const now = (state.tac.ro && state.tac.ro[i]) || 0;
     showModal(
       p.tmp ? 'Tom plads' : escapeHtml(p.n),
-      `<p>${g}. Vælg rolle. Stjernerne viser, hvor godt ${p.tmp ? 'spilleren' : escapeHtml(p.n)} passer til den.</p>` +
+      (p.inj > 0 ? `<p class="inj"><b>Skadet i ${injuryDays(p)}.</b> Skift ham ud, til han er klar igen.</p>` : '') +
+        `<p>${g}. Vælg rolle. Stjernerne viser, hvor godt ${p.tmp ? 'spilleren' : escapeHtml(p.n)} passer til den.</p>` +
         '<div class="ro">' +
         ROLES[g]
           .map(
@@ -214,7 +215,8 @@ const ACTIONS = {
         `</div><div class="bar">${actionButton('mout:' + i, 'Skift spiller')}` +
         (p.tmp
           ? actionButton('mfind:' + g, 'Find en ny spiller', 'go')
-          : actionButton('pl:' + p.id, 'Se profil')) +
+          : actionButton('pl:' + p.id, 'Se profil') +
+            (p.inj > 0 ? actionButton('mfind:' + g, 'Find en ny spiller') : '')) +
         '</div>',
     );
     return 1;

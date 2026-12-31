@@ -183,7 +183,7 @@ const HUB_VIEWS = {
               : `<tr${p.inj > 0 ? ' class="inj"' : ''}><td>${positionOfSlot(i)}</td><td><button` +
                 ` class="lk" data-a="pl:${p.id}">${p.no} ${escapeHtml(p.n)}</button>${p.loan ? ' <small>lejet</small>' : ''}</td>` +
                 `<td>${strengthPill(strengthInSlot(p, i))}</td><td class="w">${i < 11 ? roleOfSlot(i)[0] : naturalPosition(p.ty)}</td><td class="w">${p.age}</td>` +
-                `<td>${p.inj > 0 ? p.inj + ' dage' : progressBar(p.fit, levelColor(p.fit - 5))}</td><td class="w">${progressBar(p.mor ?? 60, levelColor(p.mor ?? 60))}</td><td class="w">${averageRating(p)}</td>` +
+                `<td>${p.inj > 0 ? injuryDays(p) : progressBar(p.fit, levelColor(p.fit - 5))}</td><td class="w">${progressBar(p.mor ?? 60, levelColor(p.mor ?? 60))}</td><td class="w">${averageRating(p)}</td>` +
                 `<td class="w">${p.g}</td><td class="w">${formatMillions(playerValue(p))}</td><td>${actionButton('out:' + i, i < 11 ? 'Skift' : 'Sæt ind')}</td>` +
                 '</tr>'),
         )
@@ -192,18 +192,22 @@ const HUB_VIEWS = {
     );
   },
   taktik() {
+    const injured = startingEleven().filter((p) => p.inj > 0);
     const e = tacticEffect();
     const f = FORMATIONS[state.tac[tacticView === '1' ? 'f2' : 'f']];
     return (
       `<div class="tak"><section><div class="chips">${actionButton('vt:0', 'Med bolden', tacticView === '0' ? 'on' : '')}${actionButton('vt:1', 'Uden bolden', tacticView === '1' ? 'on' : '')}${helpButton('roller')}</div>` +
+      injured
+        .map((p) => `<p class="inj"><b>${escapeHtml(p.n)} er skadet i ${injuryDays(p)}.</b> Tryk på ham for at skifte.</p>`)
+        .join('') +
       '<div class="pit">' +
       startingEleven()
         .map((p, i) => {
           const h = i ? f[i - 1] : [0.03, 0.5];
           const r = roleOfSlot(i);
           return (
-            `<button data-a="rol:${i}" class="${p.tmp ? 'tm' : ''}"` +
-            ` style="left:${h[1] * 86 + 7}%;top:${94 - h[0] * 88}%"><b>${strengthInSlot(p, i)}</b>${p.tmp ? 'Tom' : escapeHtml(p.n)}<small>${r[0]}</small>` +
+            `<button data-a="rol:${i}" class="${p.tmp ? 'tm' : p.inj > 0 ? 'inj' : ''}"` +
+            ` style="left:${h[1] * 86 + 7}%;top:${94 - h[0] * 88}%"><b>${strengthInSlot(p, i)}</b>${p.tmp ? 'Tom' : escapeHtml(p.n)}<small>${p.inj > 0 ? 'Skadet ' + injuryDays(p) : r[0]}</small>` +
             '</button>'
           );
         })
@@ -485,6 +489,9 @@ const HUB_VIEWS = {
     );
   },
 };
+
+// Fx "1 dag" eller "9 dage".
+const injuryDays = (p) => p.inj + (p.inj === 1 ? ' dag' : ' dage');
 
 let tacticView = '0';
 

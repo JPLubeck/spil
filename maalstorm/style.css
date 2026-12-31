@@ -1391,6 +1391,13 @@ body:has(#dr:not([hidden])) #msg {
   font-weight: 500;
   font-size: 11px;
 }
+.pit .inj {
+  background: #ffe1db;
+  box-shadow: 0 0 0 2px #b3200b;
+}
+.pit .inj small {
+  font-weight: 700;
+}
 .pit .tm {
   background: #ffffffa0;
   border: 2px dashed var(--ink);
