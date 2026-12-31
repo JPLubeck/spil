@@ -23,6 +23,7 @@ Hvert spil ligger i sin egen mappe og kan køre uden de andre.
 | `style.css` | Farver, størrelser og placering |
 | `js/` | Selve spillet, delt op efter emne |
 | `rum.js` | Forbindelsen mellem skærme i multiplayer |
+| `online.js` | Kun i Snetoppen indtil videre: gemmer spillet på nettet, så man kan spille videre på en anden enhed |
 | `app.js` | Viser "Ny udgave klar", når der er kommet en ny udgave |
 | `sw.js` | Gemmer spillet i browseren, så det virker uden net |
 | `body.js` | Kun i Målstorm: spillerfigurens form som tal. Ret ikke i den |
@@ -57,9 +58,38 @@ Snetoppen:
 - **30-35:** tegning af billedet, byggeri og styring med fingre og mus
 - **36-39:** stævner, løb og Vinter-OL
 - **40-43:** panelerne og deres knapper
-- **44-45:** gemte spil og menuen
+- **44-45:** gemte spil, Gem online og menuen
 - **46:** starter spillet og styrer grafikken
 - **47:** Spil sammen med andre
+
+## Gem online
+
+Spillene gemmes altid i browseren. Slår man "Gem online" til i menuen, ligger de også i en database hos Google (Firebase, projektet `vores-spil-dcb41`). Man skriver familiens kode og et kælenavn én gang på hver enhed.
+
+Familiens kode må **aldrig** stå i filerne her, for alt på GitHub er offentligt. Den står kun i databasens regler. Reglerne ser sådan ud, hvor `FAMILIENSKODE` er 12 små bogstaver og tal:
+
+```
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /gem/{noegle}/{spil}/{plads} {
+      function maa() {
+        return noegle.matches('^FAMILIENSKODE-[a-z0-9]{2,16}$')
+          && spil in ['snetoppen', 'maalstorm', 'obby']
+          && plads.matches('^[a-z0-9_-]{1,30}$');
+      }
+      function rigtig() {
+        return request.resource.data.keys().hasOnly(['s', 'd', 'h'])
+          && request.resource.data.s is int
+          && request.resource.data.d is string && request.resource.data.d.size() <= 900000
+          && request.resource.data.h is string && request.resource.data.h.size() <= 1000;
+      }
+      allow get: if maa();
+      allow create, update: if maa() && rigtig();
+    }
+  }
+}
+```
 
 ## Når du ændrer noget
 
@@ -69,7 +99,7 @@ Snetoppen:
 
 ## Det må ikke ændres
 
-- **Navne på det, der gemmes i browseren.** Obbys navne begynder med `himmelhop.`, Målstorms hedder `maalstorm`, og Snetoppens begynder med `snetoppen-`. Det samme gælder de korte navne inde i det gemte, fx `state.sq`. Ændres de, mister spillerne det, de har gemt.
+- **Navne på det, der gemmes i browseren.** Obbys navne begynder med `himmelhop.`, Målstorms hedder `maalstorm`, og Snetoppens begynder med `snetoppen-`. Koden til Gem online ligger under `spil-online`. Det samme gælder de korte navne inde i det gemte, fx `state.sq`. Ændres de, mister spillerne det, de har gemt.
 - **Navnet `SAM` i Snetoppen.** Det bruges også som `window.SAM` til at se, om man er gæst i en andens spil.
 - **Beskederne mellem skærmene i multiplayer.** Ændres de, kan nye og gamle udgaver ikke spille sammen.
 

@@ -5,7 +5,7 @@
   Kommer der nye filer til, eller får en fil nyt navn, skal listen FILES også rettes.
 */
 
-const VERSION = 'ecbddaedb4';
+const VERSION = '85cbe2dad9';
 const CACHE_NAME = 'snetoppen-' + VERSION;
 const FILES = [
   './',
@@ -64,10 +64,12 @@ const FILES = [
   'js/42-paneler.js',
   'js/43-panel-knapper.js',
   'js/44-gem-og-hent.js',
+  'js/44a-online-gem.js',
   'js/45-menu.js',
   'js/46-motor-og-grafik.js',
   'js/47-spil-sammen.js',
   'manifest.json',
+  'online.js',
   'peerjs.min.js',
   'rum.js',
   'style.css',

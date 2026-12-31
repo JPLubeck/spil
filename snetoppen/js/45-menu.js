@@ -88,6 +88,7 @@ function renderMenuChoices() {
         ? 'Start nyt spil'
         : 'Åbn skistedet';
   }
+  byId('onlO').textContent = online.til ? 'Gem online: ' + online.navn : 'Gem online';
   byId('spilK').hidden = !!CAREER_LEVELS[pickedSlot] || !s;
   delete byId('spilS').dataset.s;
   byId('spilS').textContent = 'Slet spillet';
@@ -135,6 +136,7 @@ function showMenu() {
   byId('menu').hidden = false;
   previewGame();
   renderMenuChoices();
+  syncSaves();
 }
 
 byId('resorts').onclick = (e) => {

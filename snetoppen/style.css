@@ -1827,11 +1827,39 @@ details summary {
   font-size: 14px;
   min-height: 40px;
 }
-#samO {
+#samO,
+#onlO {
   border-radius: 14px;
   background: #eef3f2;
   font-weight: 700;
   min-height: 48px;
+}
+.onlV {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  background: #1c2b2a8c;
+}
+.onlV > div {
+  display: grid;
+  gap: 12px;
+  width: min(420px, 100%);
+  padding: 18px;
+  border-radius: 22px;
+  background: #fff;
+}
+.onlV button {
+  min-height: 48px;
+  border-radius: 12px;
+  background: #eef3f2;
+  font-weight: 700;
+}
+.onlV .go {
+  background: var(--red);
+  color: #fff;
 }
 #samK:not([hidden]) ~ #toast {
   top: 166px;

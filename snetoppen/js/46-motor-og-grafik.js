@@ -295,46 +295,31 @@ function gameLoop(now) {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     saveGame(true);
+    sendNow();
   } else {
     fetchNewerSave();
   }
   lastFrameTime = performance.now();
 });
 
-// Har man spillet videre på en anden enhed, hentes det nyeste automatisk
-// Henter en nyere udgave af spillet, hvis man har spillet på en anden enhed.
+// Ser efter, om man har spillet på en anden enhed. js/44a-online-gem.js henter det nyeste.
 async function fetchNewerSave() {
-  if (!cloudDatabase || !state || renamingSlot) {
-    return;
-  }
-  try {
-    const id = state.slot;
-    const s = await cloudDatabase.doc('saves/' + id).get();
-    if (!s.exists || s.metadata?.fromCache) {
-      return;
-    }
-    const o = JSON.parse(JSON.stringify(s.data()));
-    if (o.v !== 1 || o.saved <= Math.max(lastSavedAt, state.from || 0) + 1500 || state.slot !== id) {
-      return;
-    }
-    cloudSaves[id] = o;
-    if (playing) {
-      startGame(id, o);
-      toast('Hentede det nyeste fra din anden enhed');
-    } else {
-      previewGame();
-      renderMenuChoices();
-    }
-  } catch {}
+  await syncSaves();
 }
 
 addEventListener('focus', () => {
-  if (playing && Date.now() - lastSavedAt > 2e4) {
+  if (Date.now() - Math.max(lastSavedAt, lastSync) > 2e4) {
     fetchNewerSave();
   }
 });
 
-addEventListener('pagehide', () => saveGame(true));
+// Er spillet lige gemt, fordi siden blev skjult, skal det ikke gemmes igen.
+addEventListener('pagehide', () => {
+  if (Date.now() - lastSavedAt > 1000) {
+    saveGame(true);
+    sendNow();
+  }
+});
 
 // Den grafikkvalitet, der blev valgt sidst.
 let storedQuality = 'auto';
@@ -363,7 +348,7 @@ window.claude?.hot?.snapshot?.(() => (playing ? { save: packGame() } : {}));
 
 window.claude?.hot?.ready ? window.claude.hot.ready(bootGame) : bootGame(window.claude?.hot?.data ?? {});
 
-connectCloud();
+syncSaves();
 
 window.game = {
   get S() {
@@ -380,7 +365,7 @@ window.game = {
     return pickedSlot;
   },
   get sky() {
-    return cloudSaves;
+    return syncState.t;
   },
   gem: saveGame,
   get fin() {

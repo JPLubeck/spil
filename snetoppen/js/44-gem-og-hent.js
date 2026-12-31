@@ -1,26 +1,11 @@
 /*
-  Gemmer spillet i browseren og i et lager uden for enheden, når der er adgang til et. Den nyeste udgave vinder.
+  Gemmer spillet i browseren. js/44a-online-gem.js sørger for, at spillene også ligger på nettet, når det er slået til.
   Her bygges bjerget også op, når et spil hentes eller begynder forfra.
   Vigtige felter i state: slot er pladsen, saved tidspunktet, d0 den første dag, h klokken, wx vejret og nwx vejret i morgen.
   En løjpe gemmer pts (punkter), q (sneens tilstand), t (type) og lav (lavine). state.hvile er løjperne fra den anden årstid.
 */
 
 // Gem og hent
-// Lageret uden for enheden, når spillet har adgang til et.
-let cloudDatabase = null;
-
-// De spil, der er hentet fra lageret uden for enheden.
-let cloudSaves = {};
-
-// Hvornår spillet sidst blev sendt til lageret uden for enheden.
-let lastCloudSaveTime = 0;
-
-// Er sand, når lageret uden for enheden er hentet og klar.
-let cloudReady = false;
-
-// Er sand, mens et spil er ved at blive sendt til lageret.
-let cloudWriting = false;
-
 // Laver det navn, et spil gemmes under i browseren.
 const storageKey = (id) => 'snetoppen-' + id;
 
@@ -74,24 +59,15 @@ try {
   deletedSaves = JSON.parse(localStorage.getItem('snetoppen-slettet') || '{}') || {};
 } catch {}
 
-// Sletter et spil både på enheden og i lageret uden for den.
+// Sletter et spil på enheden og online.
 function deleteSave(s) {
   const t = Date.now();
   deletedSaves[s] = t;
-  delete cloudSaves[s];
   try {
     localStorage.removeItem(storageKey(s));
     localStorage.setItem('snetoppen-slettet', JSON.stringify(deletedSaves));
   } catch {}
-  if (queuedCloudSave?.slot === s) {
-    queuedCloudSave = null;
-  }
-  if (cloudDatabase && cloudReady) {
-    cloudDatabase
-      .doc('saves/' + s)
-      .set({ v: 0, slettet: t })
-      .catch(() => {});
-  }
+  syncSaves();
 }
 
 // Giver et gemt spil et nyt navn på højst 24 tegn.
@@ -105,40 +81,7 @@ function renameSave(s, n) {
   try {
     localStorage.setItem(storageKey(s), JSON.stringify(q));
   } catch {}
-  if (cloudDatabase && cloudReady) {
-    saveToCloud(q);
-  } else if (cloudSaves[s]) {
-    cloudSaves[s] = q;
-  }
-}
-
-// Det nyeste spil, der venter på at blive sendt, mens et andet er på vej.
-let queuedCloudSave = null;
-
-// Sender et spil til lageret, ét ad gangen, så de ikke overhaler hinanden.
-function saveToCloud(o) {
-  if (cloudWriting) {
-    queuedCloudSave = o;
-    return;
-  }
-  cloudWriting = true;
-  cloudDatabase
-    .doc('saves/' + o.slot)
-    .set(o)
-    .then(() => {
-      if (!(deletedSaves[o.slot] >= o.saved)) {
-        cloudSaves[o.slot] = o;
-      }
-    })
-    .catch(() => {})
-    .finally(() => {
-      cloudWriting = false;
-      if (queuedCloudSave) {
-        const q = queuedCloudSave;
-        queuedCloudSave = null;
-        saveToCloud(q);
-      }
-    });
+  syncSaves();
 }
 
 // Pakker en løjpe, så kun det nødvendige bliver gemt.
@@ -204,14 +147,10 @@ const readLocalSave = (id) => {
   }
 };
 
-// Vælger det nyeste af det spil, der ligger på enheden, og det i lageret.
-const newestSave = (id) => {
-  const a = readLocalSave(id);
-  const b = cloudSaves[id];
-  return a && b ? (a.saved >= b.saved ? a : b) : a || b || null;
-};
+// Det gemte spil på en plads. Er der gemt online, er det allerede hentet ned på enheden.
+const newestSave = (id) => readLocalSave(id);
 
-// Gemmer spillet i browseren og højst hvert 25. sekund i lageret uden for enheden.
+// Gemmer spillet i browseren og lidt efter online.
 function saveGame(now) {
   if (!state || !playing) {
     return;
@@ -221,17 +160,7 @@ function saveGame(now) {
   try {
     localStorage.setItem(storageKey(state.slot), JSON.stringify(o));
   } catch {}
-  if (
-    cloudDatabase &&
-    cloudReady &&
-    (!cloudWriting || now) &&
-    !(cloudSaves[state.slot] && cloudSaves[state.slot].saved > o.saved) &&
-    !state.ask &&
-    (now || Date.now() - lastCloudSaveTime > 25e3)
-  ) {
-    lastCloudSaveTime = Date.now();
-    saveToCloud(o);
-  }
+  scheduleUpload(now ? UPLOAD_SOON : UPLOAD_EVERY);
 }
 
 // Hjælp til spilleren, når browseren ikke bruger computerens grafikchip.
@@ -241,86 +170,7 @@ const softwareGraphicsText =
   'Åbn Indstillinger, vælg System, slå "Brug grafikacceleration, når det er muligt" til, og genstart Chrome.</p>';
 
 // Fortæller spilleren, hvor spillet bliver gemt.
-const saveInfoText = () =>
-  'Spillet gemmer selv. ' +
-  (cloudReady
-    ? 'Det ligger også uden for telefonen, så du kan fortsætte på en anden enhed.'
-    : 'Lige nu gemmes det kun på denne enhed.');
-
-// Henter gemte spil og medaljer fra lageret og tilbyder et nyere spil, hvis der er et.
-async function connectCloud() {
-  try {
-    const database = await window.claude?.use?.('db');
-    if (!database) {
-      return;
-    }
-    const documentIds = [
-      ...Object.keys(RESORTS).flatMap(slotsForResort),
-      ...Object.keys(CAREER_LEVELS),
-      'medaljer',
-    ];
-    const documents = await Promise.all(documentIds.map((id) => database.doc('saves/' + id).get()));
-    for (const [i, s] of documents.entries()) {
-      if (s.metadata?.fromCache && !s.exists) {
-        return;
-      }
-      if (!s.exists) {
-        continue;
-      }
-      const o = JSON.parse(JSON.stringify(s.data()));
-      if (documentIds[i] === 'medaljer') {
-        starProfile.st = { ...o.st, ...starProfile.st };
-        starProfile.own = [...new Set([...(o.own || []), ...starProfile.own])].filter(
-          (k) => SHOP_ITEMS[k] || k.startsWith('o:'),
-        );
-        for (const k in CAREER_LEVELS) {
-          medals[k] = Math.max(medals[k] || 0, +o.m?.[k] || 0);
-        }
-      } else if (o.slettet) {
-        if (!(deletedSaves[documentIds[i]] >= o.slettet)) {
-          deletedSaves[documentIds[i]] = o.slettet;
-        }
-      } else if (o.v === 1 && deletedSaves[documentIds[i]] >= o.saved) {
-        database
-          .doc('saves/' + documentIds[i])
-          .set({ v: 0, slettet: deletedSaves[documentIds[i]] })
-          .catch(() => {});
-      } else if (o.v === 1) {
-        cloudSaves[documentIds[i]] = o;
-      }
-    }
-    try {
-      localStorage.setItem('snetoppen-slettet', JSON.stringify(deletedSaves));
-    } catch {}
-    cloudDatabase = database;
-    cloudReady = true;
-    if (!playing) {
-      const s = !menuTouched && latestSlot(Object.keys(RESORTS).flatMap(slotsForResort));
-      if (s) {
-        pickedSlot = s;
-        menuTab = 'fri';
-        previewGame();
-      }
-      renderMenuChoices();
-    } else {
-      const newerSave = cloudSaves[state.slot];
-      if (newerSave && newerSave.saved > (state.from || 0) && newerSave.saved !== state.from) {
-        state.ask = true;
-        toast('Der ligger et nyere gemt spil', '', [
-          'Hent det',
-          () => {
-            startGame(state.slot, newerSave);
-          },
-        ]);
-        setTimeout(() => {
-          if (state) {
-            state.ask = false;
-          }
-        }, 9500);
-      }
-    }
-  } catch {}
-}
+const saveInfoText = () => 'Spillet gemmer selv. ' + online.tekst();
 
 // Rydder bjerget for gæster, bygninger, løjper og køretøjer, før et spil hentes.
 function clearGame() {
@@ -369,16 +219,16 @@ let builtWorldKey = '';
 
 // Gemmer medaljer, stjerner og køb fra butikken.
 const saveMedals = () => {
+  storeMedals();
+  scheduleUpload(UPLOAD_SOON);
+};
+
+// Skriver medaljerne i browseren.
+const storeMedals = () => {
   try {
     localStorage.setItem('snetoppen-medaljer', JSON.stringify(medals));
     localStorage.setItem('snetoppen-stjerner', JSON.stringify(starProfile));
   } catch {}
-  if (cloudDatabase) {
-    cloudDatabase
-      .doc('saves/medaljer')
-      .set({ v: 2, m: { ...medals }, st: { ...starProfile.st }, own: [...starProfile.own] })
-      .catch(() => {});
-  }
 };
 
 // Lægger bjergets faste stier ind i nye spil og i gemte spil fra ældre udgaver.
