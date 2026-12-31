@@ -19,12 +19,18 @@ const lavOnline = (gameFolder) => {
   const SERVER = 'https://firestore.googleapis.com/v1/';
   // Browserens navn for koden. Alle spillene deler den, så den kun skal skrives én gang.
   const STORAGE_KEY = 'spil-online';
-  const CODE_LENGTH = 12;
+  const SHORTEST_CODE = 6;
   let login = null;
 
-  const cleanCode = (t) => String(t).toLowerCase().replace(/[^a-z0-9]/g, '');
-  const cleanName = (t) =>
-    cleanCode(String(t).toLowerCase().replace(/æ/g, 'ae').replace(/ø/g, 'oe').replace(/å/g, 'aa')).slice(0, 16);
+  // Store bogstaver, mellemrum og streger er lige meget, når man skriver.
+  const cleanCode = (t) =>
+    String(t)
+      .toLowerCase()
+      .replace(/æ/g, 'ae')
+      .replace(/ø/g, 'oe')
+      .replace(/å/g, 'aa')
+      .replace(/[^a-z0-9]/g, '');
+  const cleanName = (t) => cleanCode(t).slice(0, 16);
 
   try {
     const o = JSON.parse(localStorage.getItem(STORAGE_KEY));
@@ -120,8 +126,8 @@ const lavOnline = (gameFolder) => {
   // Prøver koden og slår online-gem til på denne enhed, hvis den virker.
   online.tilslut = async (code, name) => {
     const o = { f: cleanCode(code), n: cleanName(name) };
-    if (o.f.length !== CODE_LENGTH) {
-      return `Familiens kode er på ${CODE_LENGTH} tegn. Streger og mellemrum er lige meget.`;
+    if (o.f.length < SHORTEST_CODE) {
+      return 'Skriv begge ord i familiens kode.';
     }
     if (o.n.length < 2) {
       return 'Spillernavnet skal være på mindst 2 bogstaver eller tal.';
@@ -236,7 +242,7 @@ const lavOnline = (gameFolder) => {
         };
         return;
       }
-      const [l1, code] = field('Familiens kode', 'onlineK', 'Spørg en voksen. Koden skal kun skrives én gang.');
+      const [l1, code] = field('Familiens kode', 'onlineK', 'To ord. Spørg en voksen. Koden skal kun skrives én gang.');
       const [l2, name] = field(
         'Dit spillernavn',
         'onlineN',

@@ -5,7 +5,7 @@
   Kommer der nye filer til, eller får en fil nyt navn, skal listen FILES også rettes.
 */
 
-const VERSION = '85cbe2dad9';
+const VERSION = 'dd2aaff737';
 const CACHE_NAME = 'snetoppen-' + VERSION;
 const FILES = [
   './',

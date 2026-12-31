@@ -66,7 +66,7 @@ Snetoppen:
 
 Spillene gemmes altid i browseren. Slår man "Gem online" til i menuen, ligger de også i en database hos Google (Firebase, projektet `vores-spil-dcb41`). Man skriver familiens kode og et kælenavn én gang på hver enhed.
 
-Familiens kode må **aldrig** stå i filerne her, for alt på GitHub er offentligt. Den står kun i databasens regler. Reglerne ser sådan ud, hvor `FAMILIENSKODE` er 12 små bogstaver og tal:
+Familiens kode må **aldrig** stå i filerne her, for alt på GitHub er offentligt. Den står kun i databasens regler. Reglerne ser sådan ud, hvor `FAMILIENSKODE` er to ord skrevet sammen med små bogstaver (æ, ø og å skrives ae, oe og aa):
 
 ```
 rules_version = '2';
