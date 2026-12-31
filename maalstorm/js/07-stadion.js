@@ -637,6 +637,36 @@ function createStands() {
   }
 }
 
+// Hvor langt nettet er bag målstregen i en bestemt højde.
+const netDepth = (height) => 36 - 22 * clamp(height / CROSSBAR_HEIGHT, 0, 1);
+
+let goalNets = [];
+
+// Nettet bliver skubbet ud, hvor bolden rammer det.
+function moveNets() {
+  const ball = ballMesh.position;
+  for (const net of goalNets) {
+    const front = net.side * ball.x - PITCH_LENGTH / 2 + 7;
+    const isHit = front > 14 && front < 70 && Math.abs(ball.z) < GOAL_HALF_WIDTH && ball.y < CROSSBAR_HEIGHT;
+    if (!isHit && !net.moved) {
+      continue;
+    }
+    const a = net.points.array;
+    a.set(net.rest);
+    if (isHit) {
+      for (let i = 0; i < a.length; i += 3) {
+        const push = front - net.side * a[i];
+        const away = distance(a[i + 1] - ball.y, a[i + 2] - ball.z);
+        if (push > 0 && push < 22 && away < 30 && net.side * a[i] > 8) {
+          a[i] += net.side * push * (0.5 + 0.5 * Math.cos((away / 30) * Math.PI));
+        }
+      }
+    }
+    net.moved = isHit;
+    net.points.needsUpdate = true;
+  }
+}
+
 // Bygger målene med net.
 function createGoals() {
   const white = standardMaterial('#ffffff', { roughness: 0.35 });
@@ -652,7 +682,14 @@ function createGoals() {
     const lines = [];
     const depth = s * 36;
     const topDepth = s * 14;
-    const addLine = (a, b) => lines.push(...a, ...b);
+    // Linjerne deles i korte stykker, så nettet kan bule ud.
+    const addLine = (a, b) => {
+      const pieces = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 6));
+      const at = (k) => a.map((v, i) => v + ((b[i] - v) * k) / pieces);
+      for (let k = 0; k < pieces; k++) {
+        lines.push(...at(k), ...at(k + 1));
+      }
+    };
     const st = 5;
     for (let z = -GOAL_HALF_WIDTH; z <= GOAL_HALF_WIDTH + 0.1; z += st) {
       addLine([0, CROSSBAR_HEIGHT, z], [topDepth, CROSSBAR_HEIGHT, z]);
@@ -679,6 +716,7 @@ function createGoals() {
     }
     const b = new THREE.BufferGeometry();
     b.setAttribute('position', new THREE.Float32BufferAttribute(lines, 3));
+    goalNets.push({ side: s, points: b.attributes.position, rest: Float32Array.from(lines), moved: false });
     goal.add(
       new THREE.LineSegments(
         b,

@@ -2,6 +2,114 @@
   Hjertet i kampen: Her bliver alt flyttet et lille skridt ad gangen, og computerens spillere tænker.
 */
 
+// Reprisen viser først hele angrebet fra siden og derefter den sidste del igen bag målet i slowmotion.
+const REPLAY_FRAMES = 108;
+const FRAMES_AFTER_GOAL = 22;
+const replayCut = (length) => Math.round((length * 2) / 3);
+
+// Optager et billede til reprisen.
+function recordFrame() {
+  const ball = match.ball;
+  match.rec.push({
+    b: [ball.x, ball.y, ball.z],
+    own: ball.own,
+    p: match.pl.map((p) => [p, p.x, p.y, p.dx, p.dy, p.run, p.kt, p.lun, distance(p.vx, p.vy)]),
+  });
+  if (match.rec.length > 130) {
+    match.rec.shift();
+  }
+}
+
+// Optager lidt efter målet, så reprisen viser bolden i nettet. Spillerne løber ud af farten.
+function recordAfterGoal(runs) {
+  const seconds = match.after / 60;
+  const slowdown = Math.exp(-2.2 * seconds);
+  const glide = (1 - slowdown) / 2.2;
+  const ball = match.ball;
+  match.rec.push({
+    b: [ball.x, ball.y, ball.z],
+    own: null,
+    p: match.pl.map((p, i) => {
+      const speed = distance(p.vx, p.vy);
+      return [
+        p,
+        p.x + p.vx * glide,
+        p.y + p.vy * glide,
+        p.dx,
+        p.dy,
+        (runs[i] || 0) + speed * glide * 0.075,
+        p.kt,
+        p.lun,
+        speed * slowdown,
+      ];
+    }),
+  });
+}
+
+// Bolden rammer nettet, bliver bremset og falder ned.
+function moveBallInGoal(ball, dt) {
+  const side = ball.x < PITCH_LENGTH / 2 ? -1 : 1;
+  ball.x += ball.vx * dt;
+  ball.y += ball.vy * dt;
+  ball.vz = (ball.vz || 0) - 400 * dt;
+  ball.z += ball.vz * dt;
+  if (ball.z <= 0) {
+    ball.z = 0;
+    ball.vz = Math.abs(ball.vz) > 40 ? Math.abs(ball.vz) * 0.4 : 0;
+    ball.vx *= 0.96;
+    ball.vy *= 0.96;
+  }
+  const behindLine = side < 0 ? -ball.x : ball.x - PITCH_LENGTH;
+  if (behindLine < 0) {
+    return;
+  }
+  const roof = CROSSBAR_HEIGHT - 9;
+  if (ball.z > roof) {
+    ball.z = roof;
+    ball.vz = Math.min(0, ball.vz);
+  }
+  const stretch = behindLine - (netDepth(ball.z + 5) - 5);
+  if (stretch > 0) {
+    ball.vx = (ball.vx - side * stretch * 900 * dt) * 0.9;
+    ball.vy *= 0.9;
+  }
+  const edge = GOAL_HALF_WIDTH - 6;
+  if (Math.abs(ball.y - MID_Y) > edge) {
+    ball.y = MID_Y + Math.sign(ball.y - MID_Y) * edge;
+    ball.vy *= -0.2;
+  }
+}
+
+// Viser et punkt i reprisen. Mellem to optagne billeder regnes en jævn overgang ud.
+function showReplayFrame(replay) {
+  const frames = replay.f;
+  const index = Math.min(frames.length - 1, replay.i | 0);
+  const now = frames[index];
+  const isLast = index + 1 >= frames.length || index + 1 === replayCut(frames.length);
+  const next = isLast ? now : frames[index + 1];
+  const part = isLast ? 0 : replay.i - index;
+  const between = (a, b) => a + (b - a) * part;
+  const ball = match.ball;
+  [ball.x, ball.y, ball.z] = now.b.map((v, i) => between(v, next.b[i]));
+  ball.vx = (next.b[0] - now.b[0]) * 30;
+  ball.vy = (next.b[1] - now.b[1]) * 30;
+  ball.own = now.own;
+  now.p.forEach((a, i) => {
+    const p = a[0];
+    const b = next.p[i] && next.p[i][0] === p ? next.p[i] : a;
+    p.vx = (b[1] - a[1]) * 30;
+    p.vy = (b[2] - a[2]) * 30;
+    p.x = between(a[1], b[1]);
+    p.y = between(a[2], b[2]);
+    p.dx = between(a[3], b[3]);
+    p.dy = between(a[4], b[4]);
+    p.run = between(a[5], b[5]);
+    p.kt = between(a[6], b[6]);
+    p.lun = a[7];
+    p.spd = between(a[8], b[8]);
+  });
+}
+
 // Et lille skridt af kampen, 60 gange i sekundet: styring, løb, bold, tacklinger og mål.
 function stepMatch(realDt) {
   if (penalty || match.phase === 'end') {
@@ -12,29 +120,24 @@ function stepMatch(realDt) {
   if (match.phase !== 'play') {
     match.ph -= realDt;
     if (match.phase === 'goal') {
-      ball.x += ball.vx * dt;
-      ball.vx *= 0.88;
-      ball.y += ball.vy * dt;
-      ball.vy *= 0.88;
-      ball.z = Math.max(0, ball.z - 60 * dt);
+      if (!match.after) {
+        match.after = 0;
+        match.runs = match.pl.map((p) => p.run);
+      }
+      match.after++;
+      moveBallInGoal(ball, dt);
+      if (!match.demo && !match.prac && match.after % 2 === 0 && match.after <= FRAMES_AFTER_GOAL * 2) {
+        recordAfterGoal(match.runs);
+      }
       for (const p of match.pl) {
         p.run += dt * (p.t === match.gt ? 14 : 3);
       }
     }
     if (match.phase === 'rep') {
       const r = match.rp;
-      r.i += realDt * (r.i > r.f.length * 0.5 ? 16 : 30);
-      const fr = r.f[Math.min(r.f.length - 1, r.i | 0)];
-      if (fr) {
-        [ball.x, ball.y, ball.z] = fr.b;
-        for (const [p, ...a] of fr.p) {
-          p.vx = (a[0] - p.x) * 8;
-          p.vy = (a[1] - p.y) * 8;
-          [p.x, p.y, p.dx, p.dy, p.run, p.kt, p.lun] = a;
-          p.spd = a[7];
-        }
-      }
-      if (r.i >= r.f.length + 6 || match.skip) {
+      r.i += realDt * (r.i >= replayCut(r.f.length) ? 15 : 30);
+      showReplayFrame(r);
+      if (r.i >= r.f.length + 4 || match.skip) {
         match.skip = false;
         match.phase = 'goal';
         match.ph = 0;
@@ -45,6 +148,7 @@ function stepMatch(realDt) {
       }
     }
     if (match.ph <= 0) {
+      match.after = 0;
       if (match.phase === 'stop') {
         match.sub = '';
         performRestart();
@@ -57,7 +161,9 @@ function stepMatch(realDt) {
         match.phase = 'rep';
         match.ph = 99;
         match.skip = false;
-        match.rp = { f: match.rec.slice(-95), i: 0 };
+        const count = Math.min(REPLAY_FRAMES, match.rec.length) & ~1;
+        const frames = match.rec.slice(-count);
+        match.rp = { f: [...frames, ...frames.slice(-count / 2)], i: 0 };
         match.rec = [];
       } else if (match.phase === 'goal') {
         match.rec = [];
@@ -77,13 +183,7 @@ function stepMatch(realDt) {
   if (!match.demo && !match.prac) {
     match.fr = (match.fr || 0) + 1;
     if (match.fr % 2 === 0) {
-      match.rec.push({
-        b: [ball.x, ball.y, ball.z],
-        p: match.pl.map((p) => [p, p.x, p.y, p.dx, p.dy, p.run, p.kt, p.lun, distance(p.vx, p.vy)]),
-      });
-      if (match.rec.length > 130) {
-        match.rec.shift();
-      }
+      recordFrame();
     }
   }
   if (match.sh && (match.sh.t -= realDt) <= 0) {

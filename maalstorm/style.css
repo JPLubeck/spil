@@ -1295,6 +1295,40 @@ body:has(#dr:not([hidden])) #msg {
     sans-serif;
   pointer-events: none;
 }
+/* Styreknapperne er væk i reprisen. */
+body:has(#rep:not([hidden])) #touch {
+  visibility: hidden;
+}
+/* Mørke kanter og et kort lysglimt, når reprisen begynder eller skifter vinkel. */
+#rep::before,
+#rep::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+#rep::before {
+  background: radial-gradient(ellipse at center, #0000 55%, #00140a80 100%);
+}
+#rep::after {
+  background: #fff;
+  opacity: 0;
+  animation: rep-start 0.35s ease-out;
+}
+#rep.slow::after {
+  animation-name: rep-skift;
+}
+@keyframes rep-start {
+  from {
+    opacity: 0.6;
+  }
+}
+@keyframes rep-skift {
+  from {
+    opacity: 0.6;
+  }
+}
 #rep small {
   font:
     500 14px Barlow,
