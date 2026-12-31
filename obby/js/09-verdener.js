@@ -1,5 +1,5 @@
 /*
-  De seks andre verdener med hver otte baner: egne farver, pynt og forhindringer.
+  De seks andre verdener med hver 12 baner: egne farver, pynt og forhindringer. De sidste fire baner er svære.
 */
 
 currentGroup = -1;
@@ -653,21 +653,21 @@ const caneTexture = stripes('#ffffff', '#ff3d5a', 1.01);
 caneTexture.repeat.set(2, 5);
 
 Object.assign(MODULES, {
-  kryds(n = 3) {
-    const d = n * 5.4 + 1.4;
+  kryds(n = 3, width = 4, spacing = 5.4) {
+    const d = n * spacing + 1.4;
     const q0 = frontEdge + 1.2;
     const r = rightDirection();
     addPiece({
       f: q0 + d / 2,
       u: currentHeight,
-      w: 4,
+      w: width,
       d,
       t: 0.8,
       map: stripes(paletteColor(1), shade(paletteColor(1), 0.13), 3.4),
       side: shade(paletteColor(1), -0.1),
     });
     for (let i = 0; i < n; i++) {
-      const f = q0 + 3.6 + i * 5.4;
+      const f = q0 + spacing * (2 / 3) + i * spacing;
       const g = new three.Group();
       g.position.copy(toWorld(f, 0, currentHeight));
       g.rotation.y = cursor.h;
@@ -696,7 +696,8 @@ Object.assign(MODULES, {
     addWaypoint(q0 + d - 0.8, 0);
     frontEdge = q0 + d;
   },
-  ild(n = 3) {
+  // share = hvor stor en del af tiden ilden brænder, period = sekunder mellem hvert blus.
+  ild(n = 3, share = 0.4, period = 3.4) {
     const d = n * 4.4 + 2;
     const q0 = frontEdge + 1.2;
     addPiece({
@@ -730,9 +731,9 @@ Object.assign(MODULES, {
       scene.add(pit);
       const h = addHazard({ m: g, kind: 'kill', w: 2, h: 0.95, d: 0.25, yaw: cursor.h, fire: 1 });
       ticks.push((t) => {
-        const k = (t / 3.4 + i * 0.37) % 1;
-        h.off = k > 0.4;
-        h.next = (1 - k) * 3.4;
+        const k = (t / period + i * 0.37) % 1;
+        h.off = k > share;
+        h.next = (1 - k) * period;
         g.visible = !h.off;
         pit.material.emissiveIntensity = k > 0.85 ? 1 : 0.2;
         fl.forEach((c, q) => (c.scale.y = 0.8 + Math.sin(t * 17 + q * 2) * 0.25));
@@ -774,6 +775,10 @@ const WORLDS = [
         ['laser', 2],
         ['hop', 3],
       ],
+      ['Kometspringet', 'Lange svæv til små kometer', ['spring', 6, 5, 1.25, 1.6, 0.5], ['kryds', 3, 3, 4.6]],
+      ['Mælkevejen', 'Stjernestøvet falder, så bliv ikke stående', ['smulder', 7, 3.6, 1.1, 0.4], ['glid', 3, 3.2, 2.3, 3.6]],
+      ['Satellitstormen', 'Blink, laser og blink igen', ['glimt', 5, 4, 2], ['laser', 5]],
+      ['Supernova', 'Rummets sværeste rejse', ['spring', 5, 5.4, 1.1, 1.2, 0.4], ['snur', 4, 0.9], ['smulder', 5, 3.8, 1.05, 0.3]],
     ],
   },
   {
@@ -796,6 +801,10 @@ const WORLDS = [
       ['Det sunkne skib', 'Op i masten og ned igen', ['trap', 4], ['rutsj']],
       ['Muslingerne', 'De åbner og lukker sig', ['blink', 5], ['kryds', 2]],
       ['Havets dyb', 'Næsten nede ved skatten', ['lift', 2, 4], ['klaver', 6], ['kryds', 2]],
+      ['Tidevandet', 'Strømmen vil have dig tilbage', ['strom', 4, 3.2], ['hop', 4, 1.7, 1.3, 0.5]],
+      ['Hajstimen', 'Smal bro og mange hajer', ['kryds', 5, 2.6, 4.6], ['glid', 2, 3, 2.2, 3]],
+      ['Gopledansen', 'Små gopler til højre og venstre', ['sving', 4, 1.7, 2], ['strom', 3, 3.6]],
+      ['Havmonsterets hule', 'Hav is i maven', ['spring', 5, 4.4, 1.1, 1.3, 0.3], ['kryds', 4, 2.4, 4.4], ['strom', 3, 3.8]],
     ],
   },
   {
@@ -818,6 +827,10 @@ const WORLDS = [
       ['De to donuts', 'Hop over sukkerstængerne', ['snur', 2, 1.1], ['snur', 3, -0.9]],
       ['Skumfiduserne', 'De smelter, når du står på dem', ['flise', '101 111 010 110 011 010'], ['pude', 2]],
       ['Den søde finale', 'Gem plads til dessert', ['klaver', 7], ['hjul'], ['hop', 3]],
+      ['Skumfidusdansen', 'Hop fra side til side', ['sving', 5, 1.8, 2], ['is', 2]],
+      ['Sukkerspiralen', 'Rundt og rundt om stangen', ['spiral', 10, 1.4, 1.1], ['rutsj'], ['sving', 2, 1.4, 1.8]],
+      ['Karamelgulvet', 'Det knækker under dig', ['smulder', 8, 2.2, 1, 0.3], ['snur', 4, 1]],
+      ['Kæmpelagkagen', 'Alle lag på én gang', ['spiral', 10, 1.5, 1], ['smulder', 5, 2.4, 1, 0.2], ['snur', 3, 1.2]],
     ],
   },
   {
@@ -841,6 +854,10 @@ const WORLDS = [
       ['Lavaskredet', 'Undvig, og rutsj ned', ['rul', 4], ['trap', 3], ['rutsj']],
       ['Kraterkanten', 'Kuglerne svinger', ['kugle', 3], ['flyt', 2]],
       ['Vulkanens hjerte', 'Den varmeste bane', ['ild', 3], ['kryds', 2], ['trap', 3]],
+      ['Ildstormen', 'Flammerne slukker kun kort', ['ild', 5, 0.58, 2.7], ['linje', 3, 0.55, 2]],
+      ['Glødende grus', 'Løb, før det falder', ['smulder', 8, 2.3, 0.95, 0.4], ['ild', 3, 0.58, 2.6]],
+      ['Lavalinen', 'Tynd vej over lavaen', ['linje', 5, 0.45, 2.3], ['kryds', 3, 2.6, 4.6]],
+      ['Dragens mund', 'Kun for de allermodigste', ['ild', 4, 0.62, 2.5], ['spring', 4, 3.3, 1, 1, 0.4], ['rul', 5], ['smulder', 4, 2.5, 0.95, 0.2]],
     ],
   },
   {
@@ -863,6 +880,10 @@ const WORLDS = [
       ['Dinoreden', 'Pas på æggene', ['lift', 2, 4], ['hop', 4]],
       ['Den gyngende bro', 'Den drejer sig', ['bro', true, 0.5], ['kugle', 2]],
       ['Dinosaurstien', 'Den længste vej i junglen', ['rul', 4], ['kryds', 2], ['pind', 4]],
+      ['Kæmpetræet', 'Rundt om stammen til toppen', ['spiral', 10, 1.5, 1], ['linje', 2, 0.5, 2]],
+      ['Abebroen', 'Tynde grene og svingende nødder', ['linje', 4, 0.45, 2.2], ['kugle', 4]],
+      ['Bisværmen', 'De er vrede i dag', ['kryds', 5, 2.6, 4.5], ['spring', 4, 3.3, 1.05, 1.3, 0.4]],
+      ['T-rex-flugten', 'Se dig ikke tilbage', ['rul', 6], ['smulder', 6, 2.4, 1, 0.3], ['glid', 3, 3.2, 2, 2.5]],
     ],
   },
   {
@@ -894,6 +915,10 @@ const WORLDS = [
       ['Flagermusene', 'Dyb indånding, og afsted', ['kryds', 2], ['kugle', 2], ['bom', 2]],
       ['Det knirkende gulv', 'Bliv ikke stående', ['flise', '111 010 110 011 010 101'], ['blink', 4]],
       ['Spøgelsesslottet', 'Er du modig nok?', ['lift', 2, 4], ['laser', 3], ['kryds', 2]],
+      ['Midnat', 'Husk, hvor stenene var', ['glimt', 7, 2.8, 1.9], ['kryds', 2, 2.6, 4.6]],
+      ['De løse gravsten', 'De bærer dig kun et øjeblik', ['smulder', 7, 2.4, 0.95, 0.3], ['laser', 4]],
+      ['Heksens ur', 'Fire visere på én gang', ['snur', 4, 1], ['glid', 3, 3.2, 2, 2.6], ['snur', 3, -1.2]],
+      ['Mareridtet', 'Den sværeste bane af dem alle', ['glimt', 5, 3, 1.8], ['kryds', 4, 2.4, 4.4], ['linje', 3, 0.45, 2.3], ['spring', 4, 3.5, 0.95, 1.2, 0.3]],
     ],
   },
 ];
@@ -913,9 +938,6 @@ WORLDS.forEach((L, w) => {
       L.st[n - 1].goal = o;
     }
     Object.assign(cursor, { x: p.x, y: p.y, z: p.z, h: cursor.h + turn });
-    if (n === 8) {
-      return;
-    }
     currentGroup = WORLD_GROUP + w * 20 + n;
     const pole = makeMesh(new three.CylinderGeometry(0.07, 0.07, 3, 10), material('#ffffff'));
     pole.position.copy(toWorld(2.1, -2.1, 1.5));
@@ -950,12 +972,13 @@ WORLDS.forEach((L, w) => {
   padL(0, 0, 0);
   L.c.forEach(([, , ...m], q) => {
     variation = q * 2;
+    extraSpeed = q >= EASY_COURSES ? 0.12 + (q - EASY_COURSES) * 0.04 : 0;
     frontEdge = 2.5;
     currentHeight = 0;
     for (const [k, ...a] of m) {
       MODULES[k](...a);
     }
-    if (q < 7) {
+    if (q < L.c.length - 1) {
       padL(frontEdge + 1.7 + 2.5, currentHeight, q % 2 ? TURN_LEFT : TURN_RIGHT);
     } else {
       const g = frontEdge + 1.7 + 5;
@@ -1000,5 +1023,6 @@ WORLDS.forEach((L, w) => {
 });
 
 currentGroup = -1;
+extraSpeed = 0;
 
 palette = RAINBOW;

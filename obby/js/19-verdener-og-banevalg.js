@@ -25,16 +25,23 @@ if (!openedWorlds) {
   store.set('openL', openedWorlds);
 }
 
+// Har man klaret en verden, før de svære baner kom til, må man gå direkte til den første af dem.
+for (let w = 0; w < OWN_WORLD; w++) {
+  if (store.get('doneL' + w, 0) && store.get('peakL' + w, 0) < EASY_COURSES) {
+    store.set('peakL' + w, EASY_COURSES);
+  }
+}
+
 const hasEarnedWorld = (worldNumber) =>
   worldNumber
-    ? !!store.get('doneL' + (worldNumber - 1), 0)
+    ? !!store.get('doneL' + (worldNumber - 1), 0) || store.get('peakL' + (worldNumber - 1), 0) >= EASY_COURSES
     : store.get('peak', 0) >= 10 || !!store.get('done50', 0);
 
 const isWorldOpen = (worldNumber) =>
   worldNumber < 0 || !!openedWorlds[worldNumber] || hasEarnedWorld(worldNumber);
 
 const unlockRequirement = (worldNumber) =>
-  worldNumber ? `Klar alle 8 baner i ${WORLDS[worldNumber - 1].n}` : 'Klar de første 10 baner i Himlen';
+  worldNumber ? `Klar de første ${EASY_COURSES} baner i ${WORLDS[worldNumber - 1].n}` : 'Klar de første 10 baner i Himlen';
 
 // Tilbyder at låse en verden op.
 function offerWorld(worldNumber) {
@@ -130,7 +137,7 @@ function openWorlds() {
           !isWorldOpen(w)
             ? `Låst <span class="w">${STAR_ICON}${WORLD_PRICES[w][0]}</span> <span` +
                 ` class="w">${CRYSTAL_ICON}${WORLD_PRICES[w][1]}</span>`
-            : store.get('doneL' + w, 0)
+            : store.get('doneL' + w, 0) && store.get('peakL' + w, 0) >= L.st.length - 1
               ? 'Klaret! Spil igen'
               : store.get('peakL' + w, 0)
                 ? `Bane ${store.get('peakL' + w, 0) + 1} af ${L.st.length}`
@@ -174,7 +181,7 @@ function openLevels() {
   previousScreen = mode;
   byId('lgrid').innerHTML =
     world >= 0
-      ? `<h3>${WORLDS[world].n}</h3><div class="lv">${worldCourses.map((q, i) => `<button id="lv-${i}" style="background:${SKIES[Math.min(4, world)][8]}" ${i > highestCourse ? 'disabled' : ''} aria-current="${i === courseIndex}"` + ` aria-label="Bane ${i + 1}${i > highestCourse ? ', låst' : ': ' + q.name}">${i + 1}</button>`).join('')}</div>`
+      ? `<h3>${WORLDS[world].n}</h3><div class="lv">${worldCourses.map((q, i) => `${i === EASY_COURSES ? '</div><h3>Svære baner</h3><div class="lv">' : ''}<button id="lv-${i}" style="background:${SKIES[Math.min(4, world)][8]}" ${i > highestCourse ? 'disabled' : ''} aria-current="${i === courseIndex}"` + ` aria-label="Bane ${i + 1}${i > highestCourse ? ', låst' : ': ' + q.name}">${i + 1}</button>`).join('')}</div>`
       : `<p>Skjulte krystalbaner fundet: ${crystalCourses.filter((_, i) => foundCrystalCourses[i]).length} af ${crystalCourses.length}</p>` +
         SKIES.slice(0, 5)
           .map(

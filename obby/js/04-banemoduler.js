@@ -11,7 +11,11 @@ let palette = RAINBOW;
 const paletteColor = (i) => palette[(variation * 3 + i + 70) % 7];
 
 // Farten på det, der bevæger sig. Den stiger lidt for hver bane.
-const speedFactor = () => 1 + variation * 0.007;
+let extraSpeed = 0;
+const speedFactor = () => 1 + variation * 0.007 + extraSpeed;
+
+// De første baner i hver af de andre verdener er de almindelige. Resten er svære.
+const EASY_COURSES = 8;
 
 // Husker et punkt på den rigtige vej gennem banen.
 const addWaypoint = (f, s, u = currentHeight) => {

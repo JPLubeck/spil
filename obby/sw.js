@@ -5,7 +5,7 @@
   Kommer der nye filer til, eller får en fil nyt navn, skal listen FILES også rettes.
 */
 
-const VERSION = 'b281118b1d';
+const VERSION = 'bdad92aa7f';
 const CACHE_NAME = 'obby-' + VERSION;
 const FILES = [
   './',
@@ -26,6 +26,7 @@ const FILES = [
   'js/06-legeplads.js',
   'js/07-samarbejdsbaner.js',
   'js/08-krystalbaner.js',
+  'js/08a-svaere-moduler.js',
   'js/09-verdener.js',
   'js/10-byggedele.js',
   'js/11-skyer-og-pynt.js',

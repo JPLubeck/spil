@@ -137,7 +137,8 @@ const HELP_TEXTS = {
     [
       [
         'go',
-        '<b>Klar en verden:</b> Når du klarer alle baner i en verden, åbner den næste. ' +
+        '<b>Klar en verden:</b> Når du klarer de første 8 baner i en verden, åbner den næste. ' +
+          'De sidste 4 baner er svære. ' +
           'Rummet åbner, når du har klaret de første 10 baner i Himlen.',
       ],
       [

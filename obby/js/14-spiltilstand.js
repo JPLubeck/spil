@@ -199,6 +199,15 @@ function reachCourse(newIndex) {
   courseIndex = newIndex;
   courseFalls = 0;
   if (newIndex > highestCourse) {
+    const nextWorld = world + 1;
+    if (world >= 0 && newIndex === EASY_COURSES && nextWorld < OWN_WORLD && !isWorldOpen(nextWorld)) {
+      setTimeout(() => {
+        if (mode === 'play') {
+          sounds.cp();
+          showToast(`${WORLDS[nextWorld].n} er låst op! Find den under Verdener`, 4000);
+        }
+      }, 3400);
+    }
     highestCourse = newIndex;
     if (world < 0 && newIndex === 10 && !openedWorlds[0]) {
       setTimeout(() => {
