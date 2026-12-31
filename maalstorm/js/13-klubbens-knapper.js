@@ -283,7 +283,8 @@ const ACTIONS = {
     const b = p.ask * +k;
     if (b > career.money) {
       negotiation.d =
-        'Det har du ikke råd til. Du har ' + formatMoney(career.money) + '. Måske kan han lejes?';
+        'Det har du ikke råd til. Du har ' + formatMoney(career.money) + '. Måske kan han lejes?' +
+        (possibleLoans().length ? ' Du kan også låne penge i banken under Klub.' : '');
       return showNegotiation();
     }
     if (b >= negotiation.min) {
@@ -414,6 +415,37 @@ const ACTIONS = {
     bookMoney('Spejder på tur', -0.05);
     career.sco = { g, d: 10 };
     hubMessage = 'Spejderen er taget af sted.';
+  },
+  // Viser, hvad lånet koster, før man siger ja.
+  laan(v) {
+    const debt = bankDebt() + loanWithFee(+v);
+    showModal(
+      'Lån i banken',
+      `<p>Du får <b>${formatMoney(+v)}</b> nu og skal betale <b>${formatMoney(loanWithFee(+v))}</b> tilbage.</p>` +
+        `<p>Hver mandag betaler klubben ${formatMoney(debt / LOAN_WEEKS)}${bankDebt() ? ' for alle lån' : ''}. Er kontoen tom, venter banken.</p>` +
+        (weeklyExpenses() > weeklyIncome()
+          ? '<p><b>Pas på:</b> Lønnen er højere end den faste indtægt. Sælg en dyr spiller, så pengene ikke slipper op.</p>'
+          : '') +
+        `<div class="bar">${actionButton('dolaan:' + v, 'Lån pengene', 'go')}${actionButton('nejlaan', 'Nej tak')}</div>`,
+    );
+    return 1;
+  },
+  dolaan(v) {
+    closeModal();
+    if (!possibleLoans().includes(+v)) {
+      return void (hubMessage = 'Banken siger nej. Betal først noget tilbage.');
+    }
+    borrowMoney(+v);
+    hubMessage = 'Du har lånt ' + formatMoney(+v) + ' i banken.';
+  },
+  nejlaan() {
+    closeModal();
+  },
+  afdrag() {
+    const paid = repayLoan(bankDebt());
+    hubMessage = bankDebt()
+      ? 'Du har betalt ' + formatMoney(paid) + '. Klubben skylder ' + formatMoney(bankDebt()) + '.'
+      : 'Hele lånet er betalt.';
   },
   up(k, q) {
     const pr = (k === 'fac' ? 1.2 : 0.4) * Math.pow(2, career[k][q] - 1);

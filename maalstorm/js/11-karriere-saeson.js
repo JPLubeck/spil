@@ -213,6 +213,44 @@ const bookMoney = (t, v) => {
   career.led.length = Math.min(career.led.length, 30);
 };
 
+// Banken: hvor meget klubben må skylde i hver liga, og hvor store lån man kan vælge (mio. kr.).
+const MAX_DEBT = [0, 21, 10.5, 5.25];
+const LOAN_SIZES = [1, 2, 5, 10, 20];
+const LOAN_FEE = 0.05;
+const LOAN_WEEKS = 20;
+
+const bankDebt = () => career.bank?.debt || 0;
+
+const weeklyRepayment = () => Math.min(bankDebt(), career.bank?.rate || 0);
+
+// Det, man skal betale tilbage, når man låner v.
+const loanWithFee = (v) => +(v * (1 + LOAN_FEE)).toFixed(4);
+
+// De lån, banken siger ja til lige nu.
+const possibleLoans = () =>
+  LOAN_SIZES.filter((v) => bankDebt() + loanWithFee(v) <= MAX_DEBT[career.div] + 0.0001);
+
+// Låner penge i banken.
+function borrowMoney(v) {
+  const debt = +(bankDebt() + loanWithFee(v)).toFixed(4);
+  career.bank = { debt, rate: +(debt / LOAN_WEEKS).toFixed(4) };
+  bookMoney('Lån i banken', v);
+}
+
+// Betaler af på lånet. Der betales aldrig mere, end der er på kontoen.
+function repayLoan(v) {
+  const paid = Math.min(v, bankDebt(), Math.max(0, career.money));
+  if (paid <= 0) {
+    return 0;
+  }
+  bookMoney('Afdrag på lån', -paid);
+  career.bank.debt = +(career.bank.debt - paid).toFixed(4);
+  if (career.bank.debt <= 0) {
+    career.bank = null;
+  }
+  return paid;
+}
+
 // Én dag frem
 // Én dag frem: træning, skader, penge, bud og beskeder.
 function advanceDay() {
@@ -268,12 +306,17 @@ function advanceDay() {
     const u = weeklyExpenses();
     bookMoney('Sponsorer og abonnementer', i);
     bookMoney('Løn og lejeaftaler', -u);
+    if (repayLoan(weeklyRepayment()) && !bankDebt()) {
+      addMail('Lånet er betalt', 'Klubben skylder ikke banken noget mere. Godt klaret!');
+    }
     fillMarket();
     if (career.money < 0) {
       career.trust = clamp(career.trust - 5, 0, 100);
       addMail(
         'Klubben mangler penge',
-        'Kontoen er i minus. Sælg en spiller, eller afslut en dyr lejeaftale. ' + 'Bestyrelsen er bekymret.',
+        'Kontoen er i minus. Sælg en spiller, eller afslut en dyr lejeaftale. ' +
+          (possibleLoans().length ? 'Du kan også låne penge i banken under Klub. ' : '') +
+          'Bestyrelsen er bekymret.',
       );
     }
     for (const p of career.pool.slice(0, 3)) {

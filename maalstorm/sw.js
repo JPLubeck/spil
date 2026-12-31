@@ -5,7 +5,7 @@
   Kommer der nye filer til, eller får en fil nyt navn, skal listen FILES også rettes.
 */
 
-const VERSION = '6ab41b1342';
+const VERSION = 'fcf1c1e0bc';
 const CACHE_NAME = 'maalstorm-' + VERSION;
 const FILES = [
   './',

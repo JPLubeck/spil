@@ -4,7 +4,8 @@
   Vigtige felter i career:
     div = liga, day = dag, money = penge i mio. kr., trust = bestyrelsens tillid, inbox = beskeder, teams = stilling,
     cal = kampprogram, wk = næste kamp i programmet, pool = spillere til salg, kids = akademi, plan = ugens træning,
-    fam = hvor godt holdet kan taktikken, fac = faciliteter, staff = stab, led = regnskab, sc = topscorere.
+    fam = hvor godt holdet kan taktikken, fac = faciliteter, staff = stab, led = regnskab, sc = topscorere,
+    bank = lån i banken (debt = gæld, rate = afdrag pr. uge). Mangler i karrierer uden lån.
 */
 
 // Målstorm: manager. Tom trup fra start, dag for dag, med indbakke, transfers, leje, taktik og træning

@@ -310,6 +310,8 @@ const HELP_TEXTS = {
     [
       'Hver mandag får I penge fra sponsorer og betaler løn. ' +
         'Bruger I mere, end der kommer ind, går klubben i minus.',
+      '<b>Banken:</b> Du kan låne penge, fx til spillere. Du betaler lidt tilbage hver mandag, ' +
+        'og i alt lidt mere, end du lånte.',
       '<b>Faciliteter</b> og <b>stab</b> gør klubben bedre for altid, men koster mange penge.',
       '<b>Bestyrelsens tillid</b> stiger, når I vinder, og falder, når I taber eller mangler penge.',
     ],

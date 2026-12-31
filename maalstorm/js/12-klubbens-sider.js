@@ -423,6 +423,22 @@ const HUB_VIEWS = {
     );
   },
   klub() {
+    const loans = possibleLoans();
+    const bank =
+      '<h3>Banken</h3><p>' +
+      (bankDebt()
+        ? `Klubben skylder <b>${formatMoney(bankDebt())}</b>, og hver mandag betaler I ${formatMoney(weeklyRepayment())} tilbage. Er kontoen tom, venter banken.`
+        : 'Mangler du penge til spillere? Lån i banken, og betal lidt tilbage hver uge.') +
+      '</p><div class="chips">' +
+      loans.map((v) => actionButton('laan:' + v, 'Lån ' + formatMillions(v))).join('') +
+      (bankDebt() && career.money > 0
+        ? actionButton(
+            'afdrag',
+            career.money >= bankDebt() ? 'Betal hele lånet' : 'Betal ' + formatMillions(career.money) + ' af',
+          )
+        : '') +
+      '</div>' +
+      (loans.length ? '' : '<p>Du kan ikke låne mere, før du har betalt noget tilbage.</p>');
     const F = [
       ['tr', 'Træningsbane', 'Spillerne bliver hurtigere bedre'],
       ['yo', 'Akademi', 'Bedre talenter hver sæson'],
@@ -461,7 +477,7 @@ const HUB_VIEWS = {
             '</tr>',
         )
         .join('') +
-      `</tbody></table></section><section><h3>Faciliteter</h3>${lv5(F, 'fac', 1.2)}<h3>Stab</h3>${lv5(T, 'staff', 0.4)}<h3>Bestyrelsen</h3>${gaugeHtml('Tillid', Math.round(career.trust), 'Mål: slut i top 4.')}<h3>Historie</h3>` +
+      `</tbody></table>${bank}</section><section><h3>Faciliteter</h3>${lv5(F, 'fac', 1.2)}<h3>Stab</h3>${lv5(T, 'staff', 0.4)}<h3>Bestyrelsen</h3>${gaugeHtml('Tillid', Math.round(career.trust), 'Mål: slut i top 4.')}<h3>Historie</h3>` +
       '<ul>' +
       (career.hist.map((h) => `<li>${escapeHtml(h)}</li>`).join('') ||
         '<li>Din første sæson er i gang</li>') +
