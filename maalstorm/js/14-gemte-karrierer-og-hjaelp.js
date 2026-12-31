@@ -8,7 +8,7 @@ function showCareerSlots() {
   switchSquad('own');
   showModal(
     'Karrierer ' + helpButton('spil'),
-    '<p>Du kan have fem spil i gang. Spillet gemmer selv efter alt, hvad du gør.</p>' +
+    `<p>Du kan have fem spil i gang. Spillet gemmer selv efter alt, hvad du gør. ${cloudSave.tekst()}</p>` +
       '<div class="ro sl">' +
       state.slots
         .map((c, i) =>

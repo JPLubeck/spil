@@ -128,6 +128,7 @@
       <div class="seg" style="margin-top: 14px">
         <button id="prac">Øv styringen</button><button id="drills">Øvelser</button><button id="keyBtn">Vælg taster</button>
       </div>
+      <button id="gemO" style="width: 100%; margin-top: 8px">Gem online</button>
       <div id="start"><button class="go" id="play">Spil</button></div>
     </main>
 
@@ -273,6 +274,8 @@
     <script src="three.min.js"></script>
 
     <!-- Selve spillet. Filerne skal indlæses i denne rækkefølge, for de bygger oven på hinanden. -->
+    <script src="online.js"></script>
+    <script src="synk.js"></script>
     <script src="js/01-hold-og-spillere.js"></script>
     <script src="js/02-gem-og-hent.js"></script>
     <script src="js/03-kampens-hold-og-lyd.js"></script>
@@ -300,6 +303,7 @@
     <script src="js/18-kampskaerm.js"></script>
     <script src="js/19-menu-og-taster.js"></script>
     <script src="js/20-mit-hold.js"></script>
+    <script src="js/20a-gem-online.js"></script>
     <script src="js/21-start.js"></script>
 
     <!-- Spil uden net og knappen "Ny udgave klar" -->

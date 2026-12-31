@@ -330,6 +330,8 @@ function gameFrame(now) {
 
 showScreen('menu');
 
+synk.alt();
+
 player.face = worldCourses[0].h;
 
 requestAnimationFrame(gameFrame);

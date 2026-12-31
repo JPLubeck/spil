@@ -5,7 +5,7 @@
   Kommer der nye filer til, eller får en fil nyt navn, skal listen FILES også rettes.
 */
 
-const VERSION = 'bdad92aa7f';
+const VERSION = '7966c5ccaf';
 const CACHE_NAME = 'obby-' + VERSION;
 const FILES = [
   './',
@@ -44,11 +44,14 @@ const FILES = [
   'js/23-hjaelp.js',
   'js/24-tastevalg.js',
   'js/25-lobby.js',
+  'js/25a-gem-online.js',
   'js/26-tegning.js',
   'manifest.json',
+  'online.js',
   'peerjs.min.js',
   'rum.js',
   'style.css',
+  'synk.js',
   'three.min.js',
 ];
 

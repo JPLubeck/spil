@@ -16,9 +16,10 @@ const isValidPart = (p) =>
   (p[0] === 'start' || BUILD_PARTS[p[0]]) &&
   p.slice(1).every(Number.isFinite);
 
-ownCourses = ownCourses.filter(
-  (w) => w && typeof w.n === 'string' && Array.isArray(w.p) && w.p.length && w.p.every(isValidPart),
-);
+const isValidCourse = (w) =>
+  w && typeof w.n === 'string' && Array.isArray(w.p) && w.p.length && w.p.every(isValidPart);
+
+ownCourses = ownCourses.filter(isValidCourse);
 
 let editor = null;
 const selectionBox = new three.BoxHelper(new three.Object3D(), '#2b1a5a');

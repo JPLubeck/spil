@@ -23,7 +23,8 @@ Hvert spil ligger i sin egen mappe og kan køre uden de andre.
 | `style.css` | Farver, størrelser og placering |
 | `js/` | Selve spillet, delt op efter emne |
 | `rum.js` | Forbindelsen mellem skærme i multiplayer |
-| `online.js` | Kun i Snetoppen indtil videre: gemmer spillet på nettet, så man kan spille videre på en anden enhed |
+| `online.js` | Gemmer spillet på nettet, så man kan spille videre på en anden enhed |
+| `synk.js` | I Målstorm og obby: holder øje med, hvad der er nyt her og på nettet. Snetoppen har sin egen i `js/44a-online-gem.js` |
 | `app.js` | Viser "Ny udgave klar", når der er kommet en ny udgave |
 | `sw.js` | Gemmer spillet i browseren, så det virker uden net |
 | `body.js` | Kun i Målstorm: spillerfigurens form som tal. Ret ikke i den |
@@ -36,7 +37,7 @@ Obby:
 - **01-11:** verden, banerne og værkstedets dele
 - **12-13:** figuren, lyd og musik
 - **14-16:** spillets tilstand, fysik og styring
-- **17-25:** menuer, butik, multiplayer og taster
+- **17-25:** menuer, butik, multiplayer, taster og Gem online
 - **26:** tegner billedet og starter spillet
 
 Målstorm:
@@ -46,7 +47,7 @@ Målstorm:
 - **07-09:** stadion, kampen og figurerne i 3D
 - **10-14:** karrieren og klubbens sider
 - **15-16:** øvelser og kamp på hver sin skærm
-- **17-20:** styring, kampskærm, menu og siden Mit hold
+- **17-20:** styring, kampskærm, menu, siden Mit hold og Gem online
 - **21:** starter spillet
 
 Snetoppen:

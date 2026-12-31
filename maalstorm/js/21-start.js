@@ -27,19 +27,6 @@ if (!has3d) {
   byId('no3d').hidden = false;
 }
 
-onCloudLoaded = () => {
-  repairKeys();
-  showTeamEditor(1);
-  updateSoundButton();
-  if (!byId('menu').hidden) {
-    showMenu();
-  } else if (!byId('squad').hidden) {
-    openSquad(openedFromHub);
-  } else if (!byId('hub').hidden) {
-    showHub();
-  }
-};
-
 chooseKits();
 
 showTeamEditor(1);
@@ -56,7 +43,7 @@ document.fonts &&
     }
   });
 
-connectCloud();
+synk.alt();
 
 let lastFrameTime = performance.now();
 let frameRemainder = 0;

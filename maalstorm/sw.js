@@ -5,7 +5,7 @@
   Kommer der nye filer til, eller får en fil nyt navn, skal listen FILES også rettes.
 */
 
-const VERSION = '63f4b39dd3';
+const VERSION = 'af2cff2565';
 const CACHE_NAME = 'maalstorm-' + VERSION;
 const FILES = [
   './',
@@ -39,11 +39,14 @@ const FILES = [
   'js/18-kampskaerm.js',
   'js/19-menu-og-taster.js',
   'js/20-mit-hold.js',
+  'js/20a-gem-online.js',
   'js/21-start.js',
   'manifest.json',
+  'online.js',
   'peerjs.min.js',
   'rum.js',
   'style.css',
+  'synk.js',
   'three.min.js',
 ];
 

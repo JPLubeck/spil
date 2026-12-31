@@ -34,6 +34,8 @@ const store = {
     try {
       localStorage.setItem('himmelhop.' + k, JSON.stringify(v));
     } catch {}
+    // js/25a-gem-online.js lytter med her.
+    store.changed?.(k);
   },
 };
 
