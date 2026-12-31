@@ -42,7 +42,16 @@ function drawHud() {
     byId('legend').style.visibility =
     byId('pc0').style.visibility =
       penalty || match.phase === 'rep' ? 'hidden' : '';
-  byId('rep').hidden = match.phase !== 'rep';
+  const isReplay = match.phase === 'rep';
+  byId('rep').hidden = !isReplay;
+  if (isReplay) {
+    const isSlow = !!match.rp && match.rp.i >= replayCut(match.rp.f.length);
+    byId('rep').classList.toggle('slow', isSlow);
+    const text = isSlow ? 'Slowmotion' : 'Reprise';
+    if (byId('repT').textContent !== text) {
+      byId('repT').textContent = text;
+    }
+  }
   {
     const k =
       !penalty && match.set && (online ? match.set.p.t === myTeam() : match.hum[match.set.p.t])

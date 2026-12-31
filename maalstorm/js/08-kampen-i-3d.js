@@ -122,6 +122,59 @@ function aimSunlight(x, z, r) {
   }
 }
 
+// Reprisens kamera: først fra siden, derefter bag målet.
+const replayCamera = { part: -1, x: 0, y: 0, z: 0, tx: 0, tz: 0 };
+
+function placeReplayCamera(dt, aspect) {
+  const side = match.gt === 0 ? 1 : -1;
+  const goalX = (side * PITCH_LENGTH) / 2;
+  const ball = ballMesh.position;
+  const length = match.rp ? match.rp.f.length : 1;
+  const progress = match.rp ? match.rp.i / length : 0;
+  const part = match.rp && match.rp.i >= replayCut(length) ? 1 : 0;
+  const isTall = aspect < 1;
+  let goal;
+  if (part === 0) {
+    const away = (isTall ? 330 : 255) - progress * 75;
+    goal = [ball.x - side * 60, 58, ball.z + away, ball.x + side * 22, ball.z - 8];
+    camera.fov = 30;
+  } else {
+    const corner = replayCamera.part === 1 ? replayCamera.corner : ball.z > 0 ? -1 : 1;
+    replayCamera.corner = corner;
+    const slide = (progress - 2 / 3) * 3;
+    goal = [goalX + side * 80, 70 - slide * 10, corner * (62 - slide * 22), side * Math.min(side * ball.x, side * goalX - 6), ball.z * (isTall ? 1 : 0.85)];
+    camera.fov = isTall ? 54 : 38;
+  }
+  const c = replayCamera;
+  const amount = c.part === part ? Math.min(1, dt * 7) : 1;
+  c.part = part;
+  ['x', 'y', 'z', 'tx', 'tz'].forEach((k, i) => (c[k] += (goal[i] - c[k]) * amount));
+  placeCamera(c.x, c.y, c.z, c.tx, 17, c.tz, 0, 0);
+  aimSunlight(c.tx, c.tz, isTall ? 260 : 220);
+}
+
+// Skjuler spillere, der står lige foran kameraet i reprisen.
+function hidePlayersAtCamera() {
+  for (const m of playerModels) {
+    if (m.visible && distance(m.position.x - camera.position.x, m.position.z - camera.position.z) < 85) {
+      m.visible = false;
+    }
+  }
+}
+
+// Reprisen vises skarpere end kampen, hvis enheden kan følge med.
+let canShowSharpReplay = true;
+let startPixelRatio = 0;
+
+function setReplaySharpness(isReplay) {
+  startPixelRatio = startPixelRatio || pixelRatio;
+  const isSharp = isReplay && canShowSharpReplay && pixelRatio === startPixelRatio;
+  const wanted = isSharp ? Math.max(pixelRatio, Math.min(devicePixelRatio || 1, isLowPower ? 2.4 : 2)) : pixelRatio;
+  if (renderer.getPixelRatio() !== wanted) {
+    renderer.setPixelRatio(wanted);
+  }
+}
+
 // Tegner et billede: figurer, bold, ringe og kamera.
 function renderScene(dt) {
   sceneClock += dt;
@@ -332,21 +385,9 @@ function renderScene(dt) {
     const elevation = tacticalCamera && match.coach ? 1.25 : aspect > 1 ? 0.53 : 0.8;
     const oy = match.coach ? byId('live').offsetHeight / 2 : 0;
     if (match.phase === 'rep') {
-      const s = match.gt === 0 ? 1 : -1;
-      const q = ballMesh.position;
-      const k = match.rp ? match.rp.i / match.rp.f.length : 0;
-      camera.fov = 34;
-      placeCamera(
-        s * (PITCH_LENGTH / 2 + 30 - k * 60),
-        34 + k * 16,
-        (q.z > 0 ? -1 : 1) * (150 - k * 40),
-        q.x * 0.85 + ((s * PITCH_LENGTH) / 2) * 0.15,
-        16,
-        q.z * 0.8,
-        0,
-        0,
-      );
+      placeReplayCamera(dt, aspect);
     } else {
+      replayCamera.part = -1;
       placeCamera(
         cameraState.x,
         Math.sin(elevation) * d,
@@ -358,10 +399,18 @@ function renderScene(dt) {
         oy,
       );
     }
-    aimSunlight(cameraState.x, cameraState.z, aspect > 1 ? 560 : 640);
+    if (match.phase !== 'rep') {
+      aimSunlight(cameraState.x, cameraState.z, aspect > 1 ? 560 : 640);
+    }
   }
   updateDrillScene();
   showActiveModels(!squadOpenNow && !penalty);
+  const isReplay = !squadOpenNow && !penalty && match.phase === 'rep';
+  if (isReplay) {
+    hidePlayersAtCamera();
+  }
+  setReplaySharpness(isReplay);
+  moveNets();
   renderer.render(scene, camera);
 }
 
@@ -481,12 +530,25 @@ let previewSpin = 0.3;
 // Sænk kvaliteten af sig selv på langsomme enheder
 let slowFrameSum = 0;
 let slowFrameCount = 0;
+let replayFrameSum = 0;
+let replayFrameCount = 0;
 
 // Sænker kvaliteten af sig selv på langsomme enheder.
 function lowerQualityIfSlow(raw) {
   if (document.hidden || raw > 0.5) {
     return;
   }
+  // I reprisen er det kun reprisens egen skarphed, der bliver sat ned.
+  if (match.phase === 'rep' && !penalty) {
+    replayFrameCount++;
+    replayFrameSum += raw;
+    if (replayFrameCount >= 30) {
+      canShowSharpReplay = canShowSharpReplay && replayFrameSum / replayFrameCount < 0.034;
+      replayFrameCount = replayFrameSum = 0;
+    }
+    return;
+  }
+  replayFrameCount = replayFrameSum = 0;
   slowFrameCount++;
   slowFrameSum += raw;
   if (slowFrameCount >= 80) {
