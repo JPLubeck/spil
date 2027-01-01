@@ -71,7 +71,10 @@
 
       <!-- Byggeværktøjet -->
       <div id="tool" hidden>
-        <p id="tT"></p>
+        <div class="th">
+          <p id="tT"></p>
+          <button id="tD" aria-expanded="false">Detaljer</button>
+        </div>
         <div id="tS"></div>
         <p id="tE"></p>
         <div id="tB"></div>
@@ -81,6 +84,7 @@
       <section id="sheet" hidden>
         <div class="hd">
           <h2 id="sH"></h2>
+          <button id="sQ" aria-label="Forklaring" aria-expanded="false" hidden>?</button>
           <button id="sX" aria-label="Luk"><i data-i="x"></i></button>
         </div>
         <div id="sB"></div>
@@ -182,6 +186,7 @@
     <script src="js/40-panel-dele.js"></script>
     <script src="js/41-byg-menu.js"></script>
     <script src="js/42-paneler.js"></script>
+    <script src="js/42a-forklaringer.js"></script>
     <script src="js/43-panel-knapper.js"></script>
     <script src="js/44-gem-og-hent.js"></script>
     <script src="js/44a-online-gem.js"></script>

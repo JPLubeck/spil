@@ -181,7 +181,7 @@ const offsetFrom = (M, x, y, z, rx = 0, sz = 1) =>
 
 // Gear: 'ski', 'plov', 'bræt', 'kælk' eller ''
 // Stillinger, hvor de løse skistave ikke tegnes.
-const POSES_WITHOUT_POLES = new Set(['carvV', 'carvH', 'kortV', 'kortH', 'teleV', 'teleH']);
+const POSES_WITHOUT_POLES = new Set(['grab', 'carvV', 'carvH', 'kortV', 'kortH', 'teleV', 'teleH']);
 
 // Vælger kroppens stilling i svinget efter gæstens måde at køre på.
 const poseForStyle = (g, bo) => {

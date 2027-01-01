@@ -461,6 +461,176 @@ function bikeTrailMesh(trail, heightOffset, drawOrder) {
   return group;
 }
 
+// Hvor langt en rail er, og hvor højt den sidder over sneen.
+const RAIL_LENGTH = 6;
+const RAIL_HEIGHT = 0.95;
+
+// Hvor mange meter man er om at komme op på en rail og ned fra den igen.
+const RAIL_ENTRY = 1.6;
+const RAIL_EXIT = 2;
+
+// Bygger et hop af sne. spot er midten af løjpen ved hoppets kant, o er hvor langt til siden hoppet står.
+// Giver hoppets plads og højder tilbage, så skiløberne kan køre oven på det og ikke igennem det.
+function buildJump(builder, spot, o, height, length, halfSpan, low, sideColor) {
+  const corner = (f, e, h) => {
+    const x = spot.x + spot.tx * f - spot.tz * (o + e);
+    const z = spot.z + spot.tz * f + spot.tx * (o + e);
+    return vector3(x, heightAt(x, z) + h, z);
+  };
+  const a = corner(-length, -halfSpan, low);
+  const c = corner(-length, halfSpan, low);
+  const d = corner(0, -halfSpan, height);
+  const f = corner(0, halfSpan, height);
+  // Går løjpen på skrå af bjerget, rettes kanten op, så man ikke letter skævt. Forkanten følger sneen.
+  const middle = (d.y + f.y) / 2;
+  d.y = lerp(middle, d.y, 0.35);
+  f.y = lerp(middle, f.y, 0.35);
+  const a0 = corner(-length, -halfSpan, -0.3);
+  const c0 = corner(-length, halfSpan, -0.3);
+  const d0 = corner(0, -halfSpan, -0.3);
+  const f0 = corner(0, halfSpan, -0.3);
+  const snow = new three.Color(0xf7fbff);
+  // Oversiden deles i strimler, så den kan dreje sig blødt fra sneen op til den lige kant
+  const top = [];
+  const strips = 4;
+  for (let i = 0; i < strips; i++) {
+    const [l0, r0, l1, r1] = [
+      a.clone().lerp(d, i / strips),
+      c.clone().lerp(f, i / strips),
+      a.clone().lerp(d, (i + 1) / strips),
+      c.clone().lerp(f, (i + 1) / strips),
+    ];
+    top.push([[l0, r0, r1], snow], [[l0, r1, l1], snow]);
+  }
+  for (const [t, color] of [
+    ...top,
+    [[d, f, f0], sideColor],
+    [[d, f0, d0], sideColor],
+    [[a, d, d0], sideColor],
+    [[a, d0, a0], sideColor],
+    [[c, f0, f], sideColor],
+    [[c, c0, f0], sideColor],
+  ]) {
+    builder.tri(t[0], t[1], t[2], color, color, color);
+    builder.tri(t[0], t[2], t[1], color, color, color);
+  }
+  builder.beam(a.clone(), d.clone(), 0.08, sideColor);
+  builder.beam(c.clone(), f.clone(), 0.08, sideColor);
+  builder.beam(d.clone(), f.clone(), 0.09, sideColor);
+  return {
+    x: spot.x - spot.tz * o,
+    z: spot.z + spot.tx * o,
+    tx: spot.tx,
+    tz: spot.tz,
+    length,
+    halfSpan,
+    corners: [a.y, c.y, d.y, f.y],
+    pitch: Math.atan((a.y + c.y - d.y - f.y) / 2 / length),
+  };
+}
+
+// Hvor højt oversiden af et hop eller en rail er på dette sted. Ved siden af giver den et meget lavt tal.
+// ignoreSide bruges til gæster, der allerede er på railen, så de ikke falder af i et sving.
+function jumpTop(jump, x, z, ignoreSide) {
+  const dx = x - jump.x;
+  const dz = z - jump.z;
+  const along = dx * jump.tx + dz * jump.tz;
+  const side = dz * jump.tx - dx * jump.tz;
+  if (!ignoreSide && Math.abs(side) > jump.halfSpan) {
+    return -1e9;
+  }
+  const [a, c, d, f] = jump.corners;
+  if (jump.rail) {
+    if (along < -RAIL_ENTRY || along > RAIL_LENGTH + RAIL_EXIT) {
+      return -1e9;
+    }
+    const offRail = Math.max(clamp(-along / RAIL_ENTRY), clamp((along - RAIL_LENGTH) / RAIL_EXIT));
+    return lerp(lerp(a, d, along / RAIL_LENGTH), heightAt(x, z), offRail);
+  }
+  // Lidt ud over kanten tæller med, så ingen falder ned, lige før de letter
+  if (along < -jump.length || along > 0.5) {
+    return -1e9;
+  }
+  const across = (side / jump.halfSpan + 1) / 2;
+  return lerp(lerp(a, c, across), lerp(d, f, across), Math.min(1, 1 + along / jump.length));
+}
+
+// Det højeste af alle hop og rails på dette sted af løjpen.
+const parkTop = (piste, x, z) => {
+  let top = -1e9;
+  for (const jump of piste.kick || []) {
+    top = Math.max(top, jumpTop(jump, x, z));
+  }
+  for (const rail of piste.rail || []) {
+    top = Math.max(top, jumpTop(rail, x, z));
+  }
+  return top;
+};
+
+// Om noget kan stå her uden at stå på en løjpe, en vej, en bygning eller i vejen for en lift og dens kø.
+const isFreeForEquipment = (x, z, piste, others, margin) =>
+  !isInsideTrack(x, z, others, margin) &&
+  !isInsideTrack(x, z, [piste], 0.5) &&
+  !isInsideTrack(x, z, streets(), margin) &&
+  !state.b.some((b) => distanceBetween(x, z, b.x, b.z) < BUILDING_TYPES[b.t].r + margin) &&
+  !state.lifts.some((lift) => {
+    const along = (x - lift.a[0]) * lift.dx + (z - lift.a[1]) * lift.dz;
+    const across = Math.abs((x - lift.a[0]) * lift.dz - (z - lift.a[1]) * lift.dx);
+    const isStation = along < 12 || along > lift.len - 10;
+    return along > -24 && along < lift.len + 12 && across < lift.w + margin + (isStation ? 5.5 : 2);
+  });
+
+// Finder gode steder til startportal, målportal, tribune, tavle og startskur på en løjpe.
+// Målet ligger et stykke før liften, så køen går fri. En side på 0 betyder, at der ikke er plads.
+function raceEquipmentLayout(piste, others) {
+  const { s: points, len } = piste;
+  const halfWidth = (piste.w || PISTE_WIDTH) / 2;
+  const sampleAt = (d) => points[clamp(Math.round((d / len) * (points.length - 1)), 1, points.length - 2)];
+  const isFree = (q, sides, alongs, margin) =>
+    sides.every((a) =>
+      alongs.every((f) =>
+        isFreeForEquipment(q.x + q.tx * f - q.tz * a, q.z + q.tz * f + q.tx * a, piste, others, margin),
+      ),
+    );
+  const freeSide = (q, offsets, alongs, margin, first = 1) =>
+    [first, -first].find((e) =>
+      isFree(
+        q,
+        offsets.map((o) => e * (halfWidth + o)),
+        alongs,
+        margin,
+      ),
+    ) || 0;
+  const bestSpot = (from, to, judge) => {
+    let best = null;
+    const step = from < to ? 1.5 : -1.5;
+    for (let d = from; step > 0 ? d <= to : d >= to; d += step) {
+      const q = sampleAt(d);
+      const spot = { q, ...judge(q) };
+      if (isFree(q, [-halfWidth - 1, halfWidth + 1], [0], 0.3)) {
+        spot.score += 4;
+      }
+      if (!best || spot.score > best.score) {
+        best = spot;
+      }
+    }
+    return best;
+  };
+  const startsAtLift = state.lifts.some((lift) => distanceBetween(points[0].x, points[0].z, ...lift.b) < 14);
+  const firstStart = Math.min(startsAtLift ? 7 : 3, len * 0.12);
+  const start = bestSpot(firstStart, Math.min(firstStart + 6, len * 0.2), (q) => {
+    const hut = freeSide(q, [1.6, 4.6], [-2.5, 0.5], 0.6, -1);
+    return { hut, score: hut ? 1 : 0 };
+  });
+  const lastFinish = Math.max(len * 0.7, len - (piste.til ? 28 : 9));
+  const finish = bestSpot(lastFinish, Math.max(len * 0.64, lastFinish - 16), (q) => {
+    const stand = freeSide(q, [2.7, 5, 7], [-10, -5, 0], 0.5);
+    const board = freeSide(q, [3.5], [-3.5, -0.5], 1, -stand || -1);
+    return { stand, board: board === stand ? 0 : board, score: (stand ? 2 : 0) + (board && board !== stand ? 1 : 0) };
+  });
+  return { start, finish };
+}
+
 // Bygger en løjpe med kanter, skispor og alt købt udstyr.
 function pisteMesh(piste, heightOffset = 0.2, isPreview, others = [], drawOrder = 0) {
   if (piste.mtb && !isPreview) {
@@ -603,6 +773,7 @@ function pisteMesh(piste, heightOffset = 0.2, isPreview, others = [], drawOrder 
   group.userData.kant.push(mergeStrips(edgeStrips));
   group.add(group.userData.kant[0]);
   piste.kick = [];
+  piste.rail = [];
   if (!isPreview && upgrades.puk) {
     addMogulMesh(piste, points, group);
   }
@@ -612,10 +783,22 @@ function pisteMesh(piste, heightOffset = 0.2, isPreview, others = [], drawOrder 
     const mogulArea = mogulZone(piste);
     let nextPole = mogulArea ? mogulArea.d0 : 1e9;
     let poleCount = 0;
-    let nextParkItem = Math.min(16, totalLength * 0.24);
+    const raceLayout = upgrades.arena ? raceEquipmentLayout(piste, others) : null;
+    piste.maal = raceLayout ? raceLayout.finish.q.d : 0;
+    piste.udstyr = [];
+    const parkPortalIndex = raceLayout
+      ? Math.min(points.length - 3, points.indexOf(raceLayout.start.q) + 5)
+      : Math.min(points.length - 3, 4);
+    let nextParkItem = Math.max(Math.min(16, totalLength * 0.24), points[parkPortalIndex].d + 5);
     let parkItemCount = 0;
-    const parkGap = Math.min(upgrades.park > 1 ? 19 : 27, Math.max(6, totalLength * 0.22));
-    const parkEnd = Math.min(14, totalLength * 0.25);
+    // Der skal være plads til at lande og rette op før det næste hop
+    const parkGap = Math.min(upgrades.park > 1 ? 19 : 27, Math.max(17, totalLength * 0.22));
+    const parkEnd = Math.max(
+      Math.min(14, totalLength * 0.25),
+      raceLayout && !upgrades.puk ? totalLength - piste.maal + 4 : 0,
+    );
+    // Man skal være landet, før man kommer til målportalen. Det første hop må stå tættere på, hvis løjpen er kort
+    const landingRoom = raceLayout && !upgrades.puk ? 7 : 0;
     let nextMarker = 3;
     let nextGun = 16;
     let nextLamp = 8;
@@ -684,59 +867,31 @@ function pisteMesh(piste, heightOffset = 0.2, isPreview, others = [], drawOrder 
         }
       }
       // Funpark: hop og rails
-      if (upgrades.park && q.d >= nextParkItem && q.d < totalLength - parkEnd) {
+      if (upgrades.park && q.d >= nextParkItem && q.d < totalLength - parkEnd - (parkItemCount ? landingRoom : 0)) {
         nextParkItem += parkGap;
         const o = upgrades.puk ? -halfWidth * 0.48 : (parkItemCount % 2 ? 1 : -1) * halfWidth * 0.38;
         const jumpHeight = upgrades.park > 1 && parkItemCount % 3 === 1 ? 2 : 1.4;
-        const halfSpan = 1.7;
-        const rampLength = 3.8;
         if (parkItemCount++ % 3 === 2) {
           const x = q.x - q.tz * o;
           const z = q.z + q.tx * o;
-          const x2 = x + q.tx * 6;
-          const z2 = z + q.tz * 6;
-          const a = vector3(x, heightAt(x, z) + 0.95, z);
-          const e = vector3(x2, heightAt(x2, z2) + 0.95, z2);
+          const x2 = x + q.tx * RAIL_LENGTH;
+          const z2 = z + q.tz * RAIL_LENGTH;
+          const a = vector3(x, heightAt(x, z) + RAIL_HEIGHT, z);
+          const e = vector3(x2, heightAt(x2, z2) + RAIL_HEIGHT, z2);
           builder.beam(a, e, 0.12, [0xe05592, 0x17a2a8, 0xf0b323][parkItemCount % 3]);
           for (const p of [a, e, a.clone().lerp(e, 0.5)]) {
             builder.cyl(0.09, 0.09, 1.2, p.x, p.y - 1.2, p.z, 0x39424a, 6);
           }
+          piste.rail.push({ rail: true, d: q.d, o, x, z, tx: q.tx, tz: q.tz, halfSpan: 0.5, corners: [a.y, a.y, e.y, e.y] });
         } else {
-          const rampPoint = (f, e, h) => {
-            const x = q.x + q.tx * f - q.tz * (o + e);
-            const z = q.z + q.tz * f + q.tx * (o + e);
-            return vector3(x, heightAt(x, z) + h, z);
-          };
-          const a = rampPoint(-rampLength, -halfSpan, 0.15);
-          const c = rampPoint(-rampLength, halfSpan, 0.15);
-          const d = rampPoint(0, -halfSpan, jumpHeight);
-          const f = rampPoint(0, halfSpan, jumpHeight);
-          const d0 = rampPoint(0, -halfSpan, -0.2);
-          const f0 = rampPoint(0, halfSpan, -0.2);
-          const A = new three.Color(0xf7fbff);
           const sideColor = new three.Color([0xe8791c, 0x1c6fd0, 0xe05592][parkItemCount % 3]);
-          for (const t of [
-            [a, c, f],
-            [a, f, d],
+          const jump = buildJump(builder, q, o, jumpHeight, 3.8, 1.7, 0.15, sideColor);
+          const [, , leftTop, rightTop] = jump.corners;
+          for (const [e, top] of [
+            [-1.7, leftTop],
+            [1.7, rightTop],
           ]) {
-            builder.tri(t[0], t[1], t[2], A, A, A);
-            builder.tri(t[0], t[2], t[1], A, A, A);
-          }
-          for (const t of [
-            [d, f, f0],
-            [d, f0, d0],
-            [a, d, d0],
-            [c, f0, f],
-          ]) {
-            builder.tri(t[0], t[1], t[2], sideColor, sideColor, sideColor);
-            builder.tri(t[0], t[2], t[1], sideColor, sideColor, sideColor);
-          }
-          builder.beam(a.clone(), d.clone(), 0.08, sideColor);
-          builder.beam(c.clone(), f.clone(), 0.08, sideColor);
-          const u = d.clone();
-          const v = f.clone();
-          builder.beam(u, v, 0.09, sideColor);
-          for (const p of [d, f]) {
+            const p = vector3(jump.x - q.tz * e, top, jump.z + q.tx * e);
             builder.cyl(0.05, 0.05, 2.4, p.x, p.y - 0.4, p.z, 0x39424a, 5);
             builder.box(
               0.06,
@@ -749,10 +904,10 @@ function pisteMesh(piste, heightOffset = 0.2, isPreview, others = [], drawOrder 
               Math.atan2(q.tx, q.tz),
             );
           }
-          piste.kick.push({ d: q.d, o, h: jumpHeight });
+          piste.kick.push({ d: q.d, o, h: jumpHeight, ...jump });
         }
       }
-      if (upgrades.park && i === 1) {
+      if (upgrades.park && i === parkPortalIndex) {
         const yaw = Math.atan2(q.tx, q.tz);
         const halfSpan = halfWidth + 0.8;
         let portalTop = q.y + 3.8;
@@ -776,8 +931,8 @@ function pisteMesh(piste, heightOffset = 0.2, isPreview, others = [], drawOrder 
           );
         }
       }
-      if (upgrades.arena && (i === 2 || i === points.length - 5)) {
-        const F = i > 2;
+      if (raceLayout && (q === raceLayout.start.q || q === raceLayout.finish.q)) {
+        const F = q === raceLayout.finish.q;
         const yaw = Math.atan2(q.tx, q.tz);
         const halfSpan = halfWidth + 1;
         const placeBeside = (x, f) => {
@@ -818,33 +973,86 @@ function pisteMesh(piste, heightOffset = 0.2, isPreview, others = [], drawOrder 
         if (!F) {
           builder.rb(halfSpan * 1.2, 0.35, 0.36, q.x, portalTop - 0.5, q.z, 0xffffff, 0.08, yaw);
         }
-        if (F) {
+        // Mærke på sneen, så man kan se selve start- og mållinjen
+        {
+          const linePoints = [-0.35, 0.35].map((f) => ({ ...q, d: f, x: q.x + q.tx * f, z: q.z + q.tz * f }));
+          const width = (2 * halfWidth - 0.8) / 14;
+          const color = (k) => (!F ? [0.02, 0.16, 0.6] : k % 2 ? [0.03, 0.03, 0.04] : [0.75, 0.05, 0.06]);
+          const lineMaterial = new three.MeshLambertMaterial({ vertexColors: true, ...overlayOptions(5) });
+          group.add(
+            mergeStrips(
+              Array.from({ length: 14 }, (_, k) =>
+                stripMesh(
+                  linePoints,
+                  1,
+                  heightOffset + 0.06,
+                  [
+                    [(k - 7) * width, 0, 1],
+                    [(k - 6) * width, 0, 1],
+                  ],
+                  lineMaterial,
+                  4,
+                  { fade: false, mask: () => 1, col: () => color(k) },
+                ),
+              ),
+            ),
+          );
+        }
+        const { stand, board } = raceLayout.finish;
+        const { hut } = raceLayout.start;
+        if (F && stand) {
+          // Alle trin måles fra samme gulv, så tribunen står lige på en skråning
+          const floor = Math.max(
+            ...[0, 1, 2, 3].map((k) => placeBeside(stand * (halfWidth + 3.2 + k * 1.05), -5)[1] - k * 0.6),
+          );
+          const [cx, , cz] = placeBeside(stand * (halfWidth + 4.8), -5);
+          piste.udstyr.push({ x: cx, z: cz, r: 5.5 });
           for (let k = 0; k < 4; k++) {
-            const [x, y, z] = placeBeside(halfWidth + 3.2 + k * 1.05, -5);
-            builder.rb(1.05, 0.55 + k * 0.6, 9, x, y - 0.2, z, k % 2 ? 0xb9c0c5 : 0xd5dade, 0.05, yaw);
+            const [x, , z] = placeBeside(stand * (halfWidth + 3.2 + k * 1.05), -5);
+            const y = floor;
+            builder.rb(1.05, 2.55 + k * 0.6, 9, x, y - 2.2, z, k % 2 ? 0xb9c0c5 : 0xd5dade, 0.05, yaw);
             for (let m = 0; m < 8; m++) {
               if (hash(k, m, 3) > 0.25) {
-                const [x2, , z2] = placeBeside(halfWidth + 3.2 + k * 1.05, -8.7 + m * 1.05);
+                const [x2, , z2] = placeBeside(stand * (halfWidth + 3.2 + k * 1.05), -8.7 + m * 1.05);
                 addPerson(
                   builder,
                   x2,
                   y + 0.35 + k * 0.6,
                   z2,
-                  yaw + Math.PI / 2,
+                  yaw + (stand * Math.PI) / 2,
                   [0xd3222c, 0x1c6fd0, 0xf0b323, 0x1f8f4d, 0x7a3fa0, 0xe8791c][(k * 3 + m) % 6],
                 );
               }
             }
           }
-          const [x, y, z] = placeBeside(-halfWidth - 3.5, -2);
+        }
+        if (F && board) {
+          const [x, y, z] = placeBeside(board * (halfWidth + 3.5), -2);
+          const boardYaw = yaw - board * 2.6;
+          piste.udstyr.push({ x, z, r: 2 });
           builder.cyl(0.14, 0.14, 5.6, x, y - 0.5, z, 0x39424a, 7);
-          builder.rb(3.6, 2.3, 0.35, x, y + 3, z, 0x20242a, 0.1, yaw + 2.6);
-          lamps.box(3, 0.3, 0.42, x, y + 4.5, z, SNOW, yaw + 2.6);
-          lamps.box(3, 0.22, 0.42, x, y + 3.9, z, SNOW, yaw + 2.6);
-          lamps.box(3, 0.22, 0.42, x, y + 3.4, z, SNOW, yaw + 2.6);
-        } else {
-          const [x, y, z] = placeBeside(-halfWidth - 3, -1);
-          builder.rb(3, 2.7, 3, x, y - 0.2, z, 0xf0f2f4, 0.12, yaw);
+          builder.rb(3.6, 2.3, 0.35, x, y + 3, z, 0x20242a, 0.1, boardYaw);
+          lamps.box(3, 0.3, 0.42, x, y + 4.5, z, SNOW, boardYaw);
+          lamps.box(3, 0.22, 0.42, x, y + 3.9, z, SNOW, boardYaw);
+          lamps.box(3, 0.22, 0.42, x, y + 3.4, z, SNOW, boardYaw);
+        }
+        if (!F && hut) {
+          const [x, y, z] = placeBeside(hut * (halfWidth + 3), -1);
+          piste.udstyr.push({ x, z, r: 2.6 });
+          builder.rb(3, 3.9, 3, x, y - 1.4, z, 0xf0f2f4, 0.12, yaw);
+          // Blåt bånd, og en åbning ud mod løjpen, hvor løberne kommer ud
+          builder.rb(3.1, 0.4, 3.1, x, y + 2.05, z, 0x1c6fd0, 0.06, yaw);
+          builder.rb(
+            0.14,
+            1.95,
+            1.5,
+            x + q.tz * hut * 1.47,
+            y + 0.05,
+            z - q.tx * hut * 1.47,
+            0x20384c,
+            0.05,
+            yaw,
+          );
           builder.rb(3.4, 0.45, 3.4, x, y + 2.5, z, SNOW, 0.18, yaw);
         }
       }

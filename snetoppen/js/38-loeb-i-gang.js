@@ -393,21 +393,48 @@ function racerPosition(raceData, racer) {
   }
   const referenceRun = raceData.tr;
   const i = Math.min(referenceRun.tr.length - 1, ((racer.t / racer.T) * referenceRun.tr.length) | 0);
-  const [d, o, a] = referenceRun.tr[i];
+  let [d, o, a] = referenceRun.tr[i];
+  const isFreestyle = raceData.ev.k === 'fs';
+  if (isFreestyle || raceData.ev.k === 'mo') {
+    // Løberen skal ramme midten af hoppet og lande lige
+    for (const k of raceData.gates) {
+      const near = clamp((9 - Math.abs(d - k.d)) / 4);
+      o = lerp(o, k.o, near);
+      a *= 1 - near;
+    }
+    // Løberne kører uden om rails
+    for (const k of raceData.p.rail || []) {
+      const s = d - k.d;
+      const near = clamp(Math.min(s + 7, RAIL_LENGTH + 7 - s) / 5);
+      const away = o === k.o ? -Math.sign(k.o) || 1 : Math.sign(o - k.o);
+      o += away * Math.max(0, 2.1 - Math.abs(o - k.o)) * near;
+    }
+  }
   pointOnPiste(raceData.p, d, curvePoint);
   const x = curvePoint.x - curvePoint.tz * o;
   const z = curvePoint.z + curvePoint.tx * o;
   let y = heightAt(x, z) + 0.25 + mogulHeight(raceData.p, d, o);
   let spinAngle = 0;
-  if (raceData.ev.k === 'fs' || raceData.ev.k === 'mo') {
+  let pitch = 0;
+  let onJump = false;
+  let inAir = false;
+  if (isFreestyle || raceData.ev.k === 'mo') {
     for (const k of raceData.gates) {
       const s = d - k.d;
-      if (raceData.ev.k === 'mo' && s > -4 && s <= 0) {
-        y += k.h * (1 + s / 4);
+      if (s > -k.length - 0.6 && s <= 0) {
+        y = Math.max(y, jumpTop(k, x, z) + 0.12);
+        pitch = k.pitch * clamp((s + k.length) / 0.8);
+        onJump = true;
       }
       if (s > 0 && s < 10) {
         const progress = s / 10;
-        y += k.h * (1 - progress) + k.h * 5 * progress * (1 - progress);
+        pitch = k.pitch * (1 - progress);
+        inAir = progress > 0.12 && progress < 0.85;
+        // Flugten begynder præcis på hoppets kant
+        const edgeTop = (k.corners[2] + k.corners[3]) / 2 + 0.12;
+        const takeoff = Math.max(0.3, edgeTop - heightAt(k.x, k.z) - 0.25);
+        y = heightAt(x, z) + 0.25 + mogulHeight(raceData.p, d, o) * progress;
+        y += takeoff * (1 - progress) + k.h * 5 * progress * (1 - progress);
         spinAngle = progress * Math.PI * 2 * (1 + Math.round(racer.sk / 45));
       }
     }
@@ -418,8 +445,22 @@ function racerPosition(raceData, racer) {
     z,
     yaw: Math.atan2(curvePoint.tx, curvePoint.tz) - a + spinAngle,
     lean: a * 0.5,
-    pose: ['sl', 'fs', 'mo'].includes(raceData.ev.k) ? 'ski' : 'tuck',
+    pitch,
+    onJump,
+    pose: inAir ? 'grab' : ['sl', 'fs', 'mo'].includes(raceData.ev.k) ? 'ski' : 'tuck',
   };
+}
+
+// Hvor højt over sneen løberen er på kanten af hoppet, så flugten begynder præcis dér.
+function takeoffHeight(raceData, player, jump) {
+  const distance = player.d;
+  const isFlying = player.air;
+  player.d = jump.d - 0.05;
+  player.air = 0;
+  const edge = selfPosition(raceData, player);
+  player.d = distance;
+  player.air = isFlying;
+  return clamp(edge.y - pisteSurfaceHeight(raceData.p, edge.x, edge.z, player.o), 0.3, 3.5);
 }
 
 // Styrer ens egen tur på ski: styring, porte, hop, tricks, point og mål.
@@ -513,9 +554,9 @@ function stepSelf(dt) {
       continue;
     }
     if (k.h) {
-      if (Math.abs(player.o - k.o) < 1.9) {
+      if (!(player.air > 0) && Math.abs(player.o - k.o) < (k.halfSpan || 1.7) + 0.1) {
         player.air = 0.001;
-        player.kh = k.h;
+        player.kh = takeoffHeight(raceData, player, k);
         player.kd = k.d;
         player.spin = player.rot = 0;
         player.al = clamp(player.v * 0.62, 7, 13);
@@ -604,11 +645,11 @@ function stepSelf(dt) {
           : formatRaceTime(player.t * RACE_CLOCK_FACTOR + player.miss * 2) +
             `   ${Math.round(player.v * 4.2)} km/t` +
             (player.miss ? `   ${player.miss} port${player.miss > 1 ? 'e' : ''} misset` : '');
-  if (player.d >= (raceData.mål || raceData.p.len - 1)) {
+  if (player.d >= (raceData.mål || raceEnd(raceData.p))) {
     if (raceData.mål) {
       player.t += Math.max(
         0,
-        referenceTimeAt(raceData, raceData.p.len - 1) - referenceTimeAt(raceData, raceData.mål),
+        referenceTimeAt(raceData, raceEnd(raceData.p)) - referenceTimeAt(raceData, raceData.mål),
       );
     }
     player.done = 1;

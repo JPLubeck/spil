@@ -337,6 +337,9 @@ const mogulReferenceRun = (p) => {
   return { t, tr };
 };
 
+// Hvor et løb på ski slutter: ved målportalen, hvis løjpen har stævneudstyr, ellers ved enden.
+const raceEnd = (p) => (p.up?.arena && !p.up.puk && p.maal) || p.len - 1;
+
 // Laver portene eller hoppene til disciplinen.
 function makeGates(p, k) {
   if (k === 'mo') {
@@ -344,12 +347,12 @@ function makeGates(p, k) {
     return [0.24, 0.74].map((u) => ({ d: z.d0 + z.len * u, o: z.c, h: 1.9 }));
   }
   if (k === 'fs') {
-    return (p.kick || []).map((q) => ({ d: q.d, o: q.o, h: q.h }));
+    return (p.kick || []).map((q) => ({ ...q }));
   }
   const D = DISCIPLINES[k];
   const g = [];
   let i = 0;
-  for (let d = 13; d < p.len - 9; d += D.gap) {
+  for (let d = 13; d < raceEnd(p) - 8; d += D.gap) {
     g.push({ d, o: (((i++ % 2 ? 1 : -1) * p.w) / 2) * D.amp * (0.8 + hash(i, 3, 7) * 0.4) });
   }
   return g;
@@ -362,7 +365,7 @@ function gateReferenceRun(p, gates) {
   const tr = [];
   let t = 0;
   let gi = 0;
-  while (s.d < p.len - 1 && t < 90) {
+  while (s.d < raceEnd(p) && t < 90) {
     while (gi < gates.length && gates[gi].d < s.d + 0.8) {
       gi++;
     }
@@ -492,7 +495,7 @@ function setupRace(contest, venueInfo, free) {
   } else if (raceData.p) {
     raceData.gates =
       free && !contest.g
-        ? (raceData.p.kick || []).map((q) => ({ d: q.d, o: q.o, h: q.h }))
+        ? (raceData.p.kick || []).map((q) => ({ ...q }))
         : makeGates(raceData.p, contest.k);
     raceData.tr =
       contest.k === 'mo' ? mogulReferenceRun(raceData.p) : gateReferenceRun(raceData.p, raceData.gates);
@@ -503,33 +506,10 @@ function setupRace(contest, venueInfo, free) {
       const halfWidth = (z.a1 - z.a0) / 2;
       for (const q of raceData.gates) {
         pointOnPiste(raceData.p, q.d, curvePoint);
-        const P = (f, s, h) => {
-          const o = q.o + s;
-          const x = curvePoint.x + curvePoint.tx * f - curvePoint.tz * o;
-          const y = curvePoint.z + curvePoint.tz * f + curvePoint.tx * o;
-          return vector3(x, heightAt(x, y) + h, y);
-        };
-        const A = new three.Color(0xf7fbff);
-        const E = new three.Color(0xe05592);
-        const W = Math.min(1.8, halfWidth);
-        const a = P(-4, -W, 0.3);
-        const c = P(-4, W, 0.3);
-        const d = P(0, -W, q.h);
-        const f = P(0, W, q.h);
-        const d0 = P(0, -W, -0.3);
-        const f0 = P(0, W, -0.3);
-        for (const [u, k] of [
-          [[a, c, f], A],
-          [[a, f, d], A],
-          [[d, f, f0], E],
-          [[d, f0, d0], E],
-          [[a, d, d0], E],
-          [[c, f0, f], E],
-        ]) {
-          b.tri(u[0], u[1], u[2], k, k, k);
-          b.tri(u[0], u[2], u[1], k, k, k);
-        }
-        b.beam(d.clone(), f.clone(), 0.1, E);
+        Object.assign(
+          q,
+          buildJump(b, curvePoint, q.o, q.h, 4, Math.min(1.8, halfWidth), 0.3, new three.Color(0xe05592)),
+        );
       }
       for (const u of [z.d0 - 3, z.d1 + 3]) {
         pointOnPiste(raceData.p, u, curvePoint);

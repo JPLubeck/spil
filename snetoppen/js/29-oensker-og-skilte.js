@@ -258,7 +258,7 @@ const WISH_ACTIONS = {
     () => openSheet('obj', bestOpenRun()),
   ],
   lys: [
-    'Køb lys til en løjpe. Du finder det under Udstyr og opgraderinger.',
+    'Køb lys til en løjpe og til dens lift. Du finder det under Udstyr og opgraderinger.',
     'Vis en god løjpe',
     () => openSheet('obj', bestOpenRun()),
   ],

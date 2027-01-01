@@ -53,6 +53,8 @@ function checkBuild() {
         draft.err = 'Her er for fladt. Stil den på en skråning';
       } else if (slope > 0.72) {
         draft.err = 'Her er for stejlt';
+      } else if (isJumpRampBuried(x, z, draft.r, hopScale)) {
+        draft.err = 'Rampen går ind i bjerget. Prøv længere nede';
       } else if (hopHits((a, b, q) => hitsBuilding(a, b, q))) {
         draft.err = 'En bygning står i vejen';
       } else if (hopHits((a, b, q) => hitsPiste(a, b, q))) {
@@ -588,7 +590,10 @@ function refreshTool() {
           : 'Tryk på bjerget for at flytte den'
       : '');
   byId('tE').className = draft.err ? 'low' : '';
+  byId('tD').hidden = draft.k === 'b';
+  // Forslagene samles i .tr, så de kan stå på én række på telefonen
   byId('tB').innerHTML =
+    '<div class="tr">' +
     (draft.t === 'flad' && draft.gl
       ? '<div class="tf"><button data-t="gen">Fjern pladsen, og få bjerget tilbage</button></div>'
       : '') +
@@ -618,6 +623,7 @@ function refreshTool() {
     (draft.sted
       ? `<div class="tf"><button data-t="vis">Vis stedet</button>${draft.op ? '<button data-t="ret">Ret det for mig</button>' : ''}</div>`
       : '') +
+    '</div>' +
     ('<button data-t="no">Fortryd</button>' +
       (draft.t === 'flad'
         ? `<button data-t="stm" aria-label="Mindre" ${draft.sr > 5 ? '' : 'disabled'}>Mindre</button>` +

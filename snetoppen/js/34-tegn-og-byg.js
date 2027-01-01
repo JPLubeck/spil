@@ -388,6 +388,15 @@ const toggleToolHeightMap = () => {
   refreshTool();
 };
 
+// Viser eller skjuler farveskala, højder og tegning i byggeværktøjet. Knappen ses kun på små skærme.
+const showToolDetails = (show) => {
+  byId('tool').classList.toggle('aaben', show);
+  byId('tD').setAttribute('aria-expanded', show);
+  byId('tD').textContent = show ? 'Skjul' : 'Detaljer';
+};
+
+byId('tD').onclick = () => showToolDetails(!byId('tool').classList.contains('aaben'));
+
 byId('tS').onclick = (e) => {
   if (e.target.closest('[data-t=kort]')) {
     toggleToolHeightMap();

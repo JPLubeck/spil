@@ -345,6 +345,53 @@ p {
   display: grid;
   place-items: center;
 }
+
+/* Spørgsmålstegnet ved panelets navn. Trykfladen er større end selve cirklen. */
+#sQ {
+  position: relative;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  min-height: 0;
+  margin: 0 auto 0 10px;
+  padding: 0;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+}
+#sQ[hidden] {
+  display: none;
+}
+#sQ::after {
+  content: "";
+  position: absolute;
+  inset: -10px;
+}
+#sQ[aria-expanded="true"] {
+  background: var(--ink);
+  color: #fff;
+}
+.forkl {
+  margin: 4px 0 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #e8f1f8;
+}
+.forkl p {
+  margin: 0 0 10px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.forkl button {
+  width: 100%;
+  border-radius: 12px;
+  background: #fff;
+  font-weight: 700;
+}
 #sB {
   overflow-y: auto;
   /* Panelet tegnes tit igen. Uden denne linje ruller browseren det selv nedad. */
@@ -1869,5 +1916,109 @@ details summary {
 @media (min-width: 900px) {
   #samK {
     margin: 0 0 0 20px;
+  }
+}
+
+/* ---------- Byggeværktøjet på telefonen ---------- */
+
+.th {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#tT {
+  flex: 1;
+  min-width: 0;
+}
+#tD {
+  display: none;
+}
+.tr {
+  display: contents;
+}
+@media (max-width: 899px), (max-height: 500px) {
+  #tool {
+    top: auto;
+    bottom: 8px;
+    padding: 6px 10px 10px;
+    border-radius: 18px;
+    max-height: calc(100% - 120px);
+    overflow-y: auto;
+  }
+  #tT {
+    font-size: 16px;
+    line-height: 1.2;
+  }
+  #tE {
+    font-size: 14px;
+    line-height: 1.25;
+    min-height: 18px;
+  }
+  #tD:not([hidden]) {
+    display: block;
+    flex: none;
+    min-height: 44px;
+    margin-right: -4px;
+    padding: 0 8px;
+    color: var(--bl);
+    font-weight: 700;
+    font-size: 14px;
+  }
+  /* Luk: kun den smalle farvebjælke er tilbage */
+  #tool:not(.aaben) #tS > :not(.scale),
+  #tool:not(.aaben) .sl {
+    display: none;
+  }
+  #tool:not(.aaben) .scale {
+    margin: 0 0 8px;
+  }
+  #tool:not(.aaben) .sb {
+    height: 8px;
+  }
+  #tool:not(.aaben) .sb s {
+    height: 16px;
+  }
+  #tB {
+    gap: 6px;
+    margin-top: 6px;
+  }
+  #tB button {
+    font-size: 15px;
+    line-height: 1.1;
+    min-height: 44px;
+  }
+  .tr {
+    display: flex;
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .tr:empty {
+    display: none;
+  }
+  #tB .tf {
+    display: contents;
+  }
+  #tB .tf button {
+    flex: 1 1 auto;
+    font-size: 14px;
+  }
+  /* Mens fingeren trækker, er kun navn og hjælp tilbage */
+  #tool.trk #tB,
+  #tool.trk #tS,
+  #tool.trk #tD {
+    display: none;
+  }
+  /* Det næste mål kan vente, til man er færdig med at bygge */
+  #hud:has(#tool:not([hidden])) #tip {
+    visibility: hidden;
+  }
+}
+@media (max-height: 500px) {
+  #tool {
+    left: auto;
+    right: 8px;
+    width: 320px;
+    margin: 0;
   }
 }

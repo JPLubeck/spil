@@ -84,6 +84,17 @@ const pisteEdgeHeight = (o, hw) => {
 const pisteSurfaceHeight = (p, x, z, o) =>
   p.up?.puk ? heightAt(x, z) + 0.2 : smoothHeight(x, z) + 0.3 + pisteEdgeHeight(o, (p.w || PISTE_WIDTH) / 2);
 
+// Det højeste af hop og rails under ens egen løber. Et meget lavt tal betyder, at der ikke er noget.
+const selfJumpTop = (raceData, x, z) => {
+  let top = raceData.p.up?.park ? parkTop(raceData.p, x, z) : -1e9;
+  if (raceData.ev?.k === 'mo') {
+    for (const k of raceData.gates) {
+      top = Math.max(top, jumpTop(k, x, z));
+    }
+  }
+  return top;
+};
+
 // Mønster af fine riller til den nykørte sne.
 const fineGroomNormal = groomedNormalMap.clone();
 
@@ -660,9 +671,9 @@ const selfStartDist = (p, R) => {
 // Finder et mål på løjpen, der er frit af liftstationerne.
 const selfEndDist = (p, R) => {
   if (!R.free) {
-    return p.len - 1;
+    return raceEnd(p);
   }
-  let d = p.len - 1;
+  let d = raceEnd(p);
   while (
     d > p.len * 0.8 &&
     state.lifts.some((l) => {
@@ -711,15 +722,26 @@ function selfPosition(raceData, player) {
   curvePoint.tz = smoothPoint.tz;
   const x = curvePoint.x - curvePoint.tz * player.o;
   const z = curvePoint.z + curvePoint.tx * player.o;
-  let y = pisteSurfaceHeight(raceData.p, x, z, player.o) + 0.03 + mogulHeight(raceData.p, player.d, player.o);
-  if (player.air > 0) {
+  let y = pisteSurfaceHeight(raceData.p, x, z, player.o) + 0.03;
+  const bump = mogulHeight(raceData.p, player.d, player.o);
+  if (!(player.air > 0)) {
+    y += bump;
+  } else {
     const u = clamp((player.d - player.kd) / player.al);
+    // Puklerne nede på sneen mærkes først igen ved landingen
+    y += bump * u;
     y += player.kh * (1 - u) + player.kh * 4.5 * u * (1 - u);
+  }
+  const top = selfJumpTop(raceData, x, z);
+  const onJump = top + 0.08 > y;
+  if (onJump) {
+    y = top + 0.08;
   }
   return {
     x,
     y,
     z,
+    onJump,
     yaw: Math.atan2(curvePoint.tx, curvePoint.tz) - player.a,
     fx: curvePoint.tx,
     fz: curvePoint.tz,
@@ -826,7 +848,7 @@ drawRace = () => {
   }
   useSimpleFigures = false;
   const fig = (P, q, jc, pc, mig) => {
-    if (R.p && !R.p.mtb && !mig && P.y && closeUp && !R.p.up?.puk) {
+    if (R.p && !R.p.mtb && !mig && !P.onJump && P.y && closeUp && !R.p.up?.puk) {
       P.y += smoothHeight(P.x, P.z) - heightAt(P.x, P.z);
     }
     dummyObject.position.set(P.x, P.y, P.z);
@@ -906,10 +928,17 @@ drawRace = () => {
       const h = (f, o) => {
         const x = P.x + s * f - c * o;
         const z = P.z + c * f + s * o;
-        return q.kl || R.p.up?.puk ? heightAt(x, z) : smoothHeight(x, z);
+        const ground = q.kl || R.p.up?.puk ? heightAt(x, z) : smoothHeight(x, z);
+        return P.onJump ? Math.max(ground, selfJumpTop(R, x, z)) : ground;
       };
       const L = q.air > 0;
-      q.pt = lerp(q.pt ?? 0, L ? -0.1 : -Math.atan((h(1.1, 0) - h(-1.1, 0)) / 2.2), 0.25);
+      // På et hop måles hældningen bagud, for lige foran kanten er der kun luft
+      const ahead = P.onJump ? 0 : 1.1;
+      q.pt = lerp(
+        q.pt ?? 0,
+        L ? -0.1 : -Math.atan((h(ahead, 0) - h(-1.1, 0)) / (ahead + 1.1)),
+        P.onJump ? 0.5 : 0.25,
+      );
       q.rl = lerp(q.rl ?? 0, L ? 0 : -Math.atan((h(0, 0.6) - h(0, -0.6)) / 1.2) * 0.7, 0.25);
       q.la = lerp(q.la ?? 0, q.a * 0.62, 0.3);
       if (!q.kl && !L) {

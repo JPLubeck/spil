@@ -384,13 +384,46 @@ function nearestBuilding(g, f) {
   return m < 200 ? b : null;
 }
 
+// De steder, hvor spilleren bestemmer prisen på mad og drikke. Bageriet har altid samme pris.
+const PRICED_FOOD = ['cafe', 'restaurant', 'bar'];
+
+// Hvor meget for dyr maden er. 0 betyder, at gæsterne synes, prisen er i orden.
+const foodOverprice = () => Math.max(0, state.p.mad - 1.2);
+
+// Om gæsten synes, maden er for dyr og går igen. Den prøver først et nyt sted efter tre timer.
+function refusesFoodPrice(guest) {
+  if (!foodOverprice() || guest.vip || guest.ty === 'rig') {
+    return false;
+  }
+  const now = state.day * 24 + state.h;
+  if (guest.dyrMad > now) {
+    return true;
+  }
+  if (Math.random() < foodOverprice() * 1.2) {
+    guest.dyrMad = now + 3;
+    gripe(guest, 'dyrmad', 5);
+    return true;
+  }
+  return false;
+}
+
 // Sender gæsten ind et sted, tager betaling og giver mad, humør eller udstyr bagefter.
 function visitBuilding(guest, types, complaint) {
   const anyMatch = nearestBuilding(guest, (building) => types.includes(building.t));
-  const building = nearestBuilding(
+  let building = nearestBuilding(
     guest,
     (building) => types.includes(building.t) && building.in < capacityOf(building),
   );
+  if (building && PRICED_FOOD.includes(building.t) && refusesFoodPrice(guest)) {
+    // Bageriet er stadig en mulighed, når resten er for dyrt
+    building = nearestBuilding(
+      guest,
+      (b) => types.includes(b.t) && !PRICED_FOOD.includes(b.t) && b.in < capacityOf(b),
+    );
+    if (!building) {
+      return false;
+    }
+  }
   if (!building) {
     if (anyMatch) {
       gripe(guest, 'fuld', 3);
@@ -421,7 +454,7 @@ function visitBuilding(guest, types, complaint) {
         guest.b = null;
         guest.vis = true;
         building.vis++;
-        const priceFactor = ['cafe', 'restaurant', 'bar'].includes(building.t) ? state.p.mad : 1;
+        const priceFactor = PRICED_FOOD.includes(building.t) ? state.p.mad : 1;
         const price = buildingType.price * priceFactor * (guest.ty === 'rig' ? 2 : 1);
         if (price) {
           earn(
@@ -439,8 +472,8 @@ function visitBuilding(guest, types, complaint) {
           building.sum += price;
           guest.spent += price;
         }
-        if (priceFactor > 1.4) {
-          guest.mood -= 3;
+        if (PRICED_FOOD.includes(building.t) && guest.ty !== 'rig') {
+          guest.mood -= foodOverprice() * 15;
         }
         if (building.t === 'cafe') {
           guest.hun = Math.max(0, guest.hun - 65);

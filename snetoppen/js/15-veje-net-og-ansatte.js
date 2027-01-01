@@ -368,7 +368,7 @@ function refreshNetwork() {
     const k = drawnPistesKey + lastPadKey + state.slot;
     if (k !== loweredTerrainKey) {
       loweredTerrainKey = k;
-      lowerSnowUnderPistes(state.pistes);
+      lowerSnowUnderPistes([...state.pistes, ...loweredLiftTracks()]);
     }
   }
   rebuildStreets();

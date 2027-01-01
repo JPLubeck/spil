@@ -40,6 +40,7 @@ function renderSheet() {
       '</div>' +
       b;
   }
+  b = helpBox() + b;
   byId('sH').textContent = h;
   const e = byId('sB');
   if (e._h !== b) {
@@ -69,6 +70,9 @@ function openSheet(k, o) {
   }
   const same = sheet === k;
   sheet = k;
+  if (!same || k === 'obj') {
+    helpOpen = false;
+  }
   byId('sheet').hidden = false;
   byId('dock').hidden = true;
   byId('sB')._h = null;
@@ -517,6 +521,16 @@ byId('sB').addEventListener('click', (e) => {
       planDay();
     } else {
       o.kind === 'lift' ? rebuildLift(o) : refreshPiste(o);
+      if (k === 'lys' && +n > 0) {
+        const pairs = state.lifts.filter((lift) => (o.kind === 'lift' ? lift === o : lift.runs.includes(o)));
+        if (pairs.length && !pairs.some(hasNightLights)) {
+          toast(
+            o.kind === 'lift'
+              ? 'Liften har lys. Køb også lys til en af dens løjper, så kører den til kl. 20'
+              : `Løjpen har lys. Køb også lys til ${pairs[0].name}-liften, så kører den til kl. 20`,
+          );
+        }
+      }
     }
     beep(+n > 0 ? 620 : 220);
     saveGame();

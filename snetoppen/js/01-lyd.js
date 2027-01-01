@@ -79,9 +79,12 @@ const Lyd = (() => {
     if (audioContext) {
       if (audioContext.state !== 'running') {
         audioContext.resume?.().catch(() => {});
+      } else {
+        wakeStuckAudio();
       }
       return;
     }
+    playWhenSilent();
     try {
       audioContext = new (window.AudioContext || window.webkitAudioContext)();
     } catch {
@@ -165,6 +168,7 @@ const Lyd = (() => {
     if (!audioContext) {
       return;
     }
+    playWhenSilent();
     const t = audioContext.currentTime;
     musicVolume.gain.setTargetAtTime(Math.pow(soundSettings.m / 100, 1.6) * 2.4, t, 0.08);
     effectsBus.gain.setTargetAtTime(Math.pow(soundSettings.e / 100, 1.6) * 1.4, t, 0.08);
@@ -1779,6 +1783,34 @@ const Lyd = (() => {
     backgroundSounds.wind.b.frequency.setTargetAtTime(f, t, 1.2);
     backgroundSounds.wind.b2.frequency.setTargetAtTime(f * 1.04, t, 1.2);
     g(backgroundSounds.lift.g, isSoundOn('lift') ? s.lift * 0.012 : 0);
+  }
+  // En iPhone på lydløs slukker for spillets lyd, medmindre den får at vide, at det er afspilning.
+  // Er al lyd i spillet skruet ned, får man lov at beholde sin egen musik fra telefonen.
+  function playWhenSilent() {
+    if (!navigator.audioSession) {
+      return;
+    }
+    try {
+      navigator.audioSession.type = soundSettings.m > 0 || soundSettings.e > 0 ? 'playback' : 'ambient';
+    } catch {}
+  }
+  // Lydens ur og det rigtige ur, sidst man rørte skærmen.
+  let lastTouch = { audio: -1, real: 0 };
+  // Efter et opkald eller et skift til en anden app kan lyden gå i stå, selv om den siger, at den kører.
+  function wakeStuckAudio() {
+    const now = performance.now();
+    if (now - lastTouch.real < 1000) {
+      return;
+    }
+    const isStuck = audioContext.currentTime === lastTouch.audio;
+    lastTouch = { audio: audioContext.currentTime, real: now };
+    if (isStuck) {
+      const context = audioContext;
+      context
+        .suspend()
+        .then(() => context.resume())
+        .catch(() => {});
+    }
   }
   for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) {
     addEventListener(e, startAudio, { capture: true, passive: true });

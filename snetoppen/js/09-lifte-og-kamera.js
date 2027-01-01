@@ -431,17 +431,41 @@ const cabinGeometry = (liftType, hangerLength) =>
     }
   });
 
+// Stangen på en slæbelift: længden, hvor langt den knækker bagud, og hvor langt bag vognen folk står.
+const DRAG_BAR = { length: 2.7, hook: 0.66, behind: 1.26 };
+
 // Bygger en tallerken eller et anker til en træklift.
 const dragBarGeometry = (n) =>
   buildGeometry((b) => {
     b.cyl(0.035, 0.035, 2.6, 0, -2.6, 0, 0x333333, 5);
     b.cap(0.1, 0.4, 0, -0.4, 0, 0xd3222c);
+    // Stangen knækker bagud, så tallerkenen eller bøjlen sidder bag ved folk
+    b.beam(vector3(0, -2.58, 0), vector3(0, -DRAG_BAR.length, -DRAG_BAR.hook), 0.035, 0x333333);
     if (n === 1) {
-      b.at(new three.CylinderGeometry(0.28, 0.28, 0.08, 12), 0x27313c, 0, -2.65, 0);
+      b.at(
+        new three.CylinderGeometry(0.26, 0.26, 0.08, 12),
+        0x27313c,
+        0,
+        -DRAG_BAR.length,
+        -DRAG_BAR.hook,
+        0,
+        0,
+        Math.PI / 2,
+      );
     } else {
-      b.cap(0.07, 1.9, 0, -2.65, 0, 0x7a4a2b, 0, Math.PI / 2);
+      b.cap(0.07, 1.7, 0, -DRAG_BAR.length, -DRAG_BAR.hook, 0x7a4a2b, 0, Math.PI / 2);
     }
   });
+
+// Hvor højt rampen ved toppen er et sted på liften. Uden for rampen er svaret meget lavt.
+function rampHeightAt(lift, along, across) {
+  const { ramp } = lift;
+  const u = (along - (lift.len - 2.4)) / (lift.w + 9.9);
+  if (!ramp || u < 0 || u > 1 || Math.abs(across + lift.w) > ramp.halfWidth) {
+    return -1e9;
+  }
+  return lerp(ramp.top, ramp.end, Math.max(0, u - 0.2) / 0.8);
+}
 
 // Hvor langt kabinen hænger under kablet. Minus betyder, at den kører på skinner.
 const HANGER_LENGTHS = { gon3s: 2.6, tram: 3.6, tram100: 4.2, skraa: -2.7, funi: -3.5 };
@@ -525,10 +549,60 @@ function clearanceHeight(l, x, z, low, w, andre) {
   return m;
 }
 
+// Sætter projektører på masterne og lygtepæle ved stationerne på en lift med lys til aftenen.
+function addLiftLights(builder, windows, lift, shape) {
+  const { kind, points, len, dx, dz, yaw, halfTrack, carWidth, hasTallMasts } = shape;
+  const spot = (along, across) => [
+    lift.a[0] + dx * along + dz * across,
+    lift.a[1] + dz * along - dx * across,
+  ];
+  // En lampe med skærm, der lyser nedad
+  const addHead = (x, y, z) => {
+    builder.rb(0.85, 0.24, 0.6, x, y, z, 0x39424a, 0.08, yaw);
+    windows.box(0.66, 0.12, 0.44, x, y - 0.1, z, SNOW, yaw);
+    lift.lamper.push([x, z]);
+  };
+  const addPole = (along, across, height = 5.4) => {
+    const [x, z] = spot(along, across);
+    const y = heightAt(x, z);
+    builder.cyl(0.09, 0.14, height + 0.5, x, y - 0.5, z, 0x5c6a74, 7);
+    const [a, c] = spot(along, across + (across < 0 ? 0.5 : -0.5));
+    builder.beam(vector3(x, y + height - 0.1, z), vector3(a, y + height, c), 0.05, 0x5c6a74);
+    addHead(a, y + height - 0.05, c);
+  };
+  const side = halfTrack + carWidth / 2;
+  const isOnGround = kind === 'mat' || kind === 'funi';
+  // Ved stationerne
+  addPole(-3, -side - (isOnGround ? 1.6 : 4.2));
+  addPole(len + (isOnGround ? 2 : halfTrack + 1), -side - (isOnGround ? 1.6 : 2.6));
+  if (isOnGround) {
+    for (let d = 13, k = 0; d < len - 6; d += 15, k++) {
+      addPole(d, (k % 2 ? 1 : -1) * (side + 1.4), 4.2);
+    }
+    return;
+  }
+  // På masterne. Lampen sidder i den højde, hvor den kan lyse på sneen
+  points.forEach((p, i) => {
+    if (!i || i === points.length - 1 || p.st) {
+      return;
+    }
+    const ground = heightAt(p.x, p.z);
+    const y = ground + Math.min(p.y - ground - 1, 7);
+    const reach = hasTallMasts ? 1.9 : 0.95;
+    for (const s of [-1, 1]) {
+      const [x, z] = spot(p.d, s * reach);
+      builder.beam(vector3(p.x, y - 0.25, p.z), vector3(x, y, z), 0.05, 0x5c6a74);
+      addHead(x, y, z);
+    }
+  });
+}
+
 // Bygger en hel lift: master, kabler, stationer og vogne.
 function makeLift(lift, otherLifts = []) {
   const liftType = liftTypeWithLook(lift);
   const kind = liftType.k;
+  lift.ramp = null;
+  lift.lamper = [];
   const [ax, az] = lift.a;
   const [bx, bz] = lift.b;
   const len = Math.hypot(bx - ax, bz - az);
@@ -940,6 +1014,11 @@ function makeLift(lift, otherLifts = []) {
       yaw,
       col,
       h,
+    });
+  }
+  if (lift.up?.lys) {
+    addLiftLights(builder, windows, lift, {
+      kind, points, len, dx, dz, yaw, halfTrack, carWidth, hasTallMasts,
     });
   }
   const group = new three.Group();
@@ -1412,9 +1491,11 @@ function buildStation(
         const [a, c] = groundPoint(u, x);
         return vector3(a, y, c);
       };
-      const rampTop = floorLevel + 0.62;
+      // Ved en slæbelift står man på sneen, så der skal rampen ikke gå op
+      const rampTop = floorLevel + (kind === 'drag' ? 0.2 : 0.62);
       const rampEnd = -(halfTrack + 7.5);
-      const rampEndHeight = Math.min(rampTop - 0.3, heightAt(...groundPoint(rampEnd, -halfTrack)) + 0.12);
+      const rampEndHeight = Math.min(rampTop - 0.05, heightAt(...groundPoint(rampEnd, -halfTrack)) + 0.12);
+      lift.ramp = { top: rampTop, end: rampEndHeight, halfWidth: rampHalfWidth };
       for (let i = 0; i < 6; i++) {
         const q = i / 6;
         const s = (i + 1) / 6;

@@ -328,6 +328,12 @@ const LIFT_UPGRADES = {
   komf: { n: 'Varme sæder', max: 1, k: 0.2, i: 'Gæsterne bliver gladere på vej op' },
   vind: { n: 'Vindsikring', max: 1, k: 0.14, i: 'Fuld fart i blæst, og tåler 6 m/s mere vind' },
   serv: { n: 'Overvågning', max: 1, k: 0.16, i: 'Halverer slid og nedbrud' },
+  lys: {
+    n: 'Lys på liften',
+    max: 1,
+    k: 0.12,
+    i: 'Liften kører til kl. 20, når en af dens løjper også har lys til aftenski',
+  },
 };
 
 // Det udstyr, man kan købe til en løjpe.
@@ -355,7 +361,7 @@ const PISTE_UPGRADES = {
     i: 'Pukler i højre side af løjpen, så resten stadig er glat. Trin 2 er næsten hele vejen ned',
   },
   park: { n: 'Funpark', max: 2, k: 130, i: 'Hop og rails på løjpen. De øvede elsker det' },
-  lys: { n: 'Lys til aftenski', max: 1, k: 85, i: 'Løjpen og liften holder åbent til kl. 20' },
+  lys: { n: 'Lys til aftenski', max: 1, k: 85, i: 'Løjpen holder åbent til kl. 20. Liften skal også have lys' },
 };
 
 PISTE_UPGRADES.hegn = {
@@ -394,10 +400,12 @@ const BUILDING_UPGRADES = {
 };
 
 BUILDING_UPGRADES.maskine = {
-  n: 'Flere pistemaskiner',
+  n: 'Pistemaskiner',
   max: 5,
   k: 0.7,
-  i: 'Hver maskine når op til 4.000 m løjpe på en nat og skal bruge 3 førere',
+  i: 'Den første fulgte med garagen. Hver maskine når op til 4.000 m løjpe på en nat og skal bruge 3 førere',
+  // Den maskine, der følger med, tælles med i panelet, så tallet er det, man har i alt
+  med: 1,
 };
 
 BUILDING_UPGRADES.dæk = { n: 'Etage mere', max: 2, k: 1.2, i: '21 pladser mere oven på' };
@@ -453,8 +461,8 @@ const upgradeCost = (o, k) =>
 // Hvad alle købte opgraderinger på en ting har kostet i alt.
 const upgradeTotal = (o) => Object.entries(o.up || {}).reduce((a, [k, n]) => a + n * upgradeCost(o, k), 0);
 
-// Om liften fører til en løjpe med lys til aftenski.
-const hasNightLights = (l) => l.runs?.some((p) => p.up.lys);
+// Om liften har lys og fører til en løjpe med lys til aftenski.
+const hasNightLights = (l) => !!l.up?.lys && !!l.runs?.some((p) => p.up.lys);
 
 // Hvornår liften lukker. 0 betyder lukket af vind eller sne.
 const liftClosingHour = (l) => (l.vindluk || l.sne > 0 ? 0 : hasNightLights(l) ? 20.2 : 16.8);
@@ -651,6 +659,7 @@ const COMPLAINTS = {
   blæs: 'Lifterne holder stille i blæsten',
   uro: 'Liften svajede helt vildt i blæsten',
   mad: 'Jeg kan ikke finde noget at spise',
+  dyrmad: 'Maden er alt for dyr',
   toilet: 'Hvor er toilettet?',
   seng: 'Der er ingen ledige senge',
   svær: 'Løjperne er for svære til mig',

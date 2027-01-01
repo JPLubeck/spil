@@ -40,6 +40,85 @@ function queuePosition(l, i) {
 // Fælles plads til det punkt på en løjpe, vej eller lift, der lige er slået op.
 const curvePoint = {};
 
+// Glider væk fra liften: ligeud ned ad rampen, mens farten langsomt stiger, og til sidst ud på løjpen.
+function glideOffLift(guest, lift, dt) {
+  guest.vis = true;
+  const along = (guest.x - lift.a[0]) * lift.dx + (guest.z - lift.a[1]) * lift.dz;
+  const across = (guest.x - lift.a[0]) * lift.dz - (guest.z - lift.a[1]) * lift.dx;
+  guest.ov = lerp(guest.ov || 2, 4.8, clamp(dt * 1.1));
+  const nextAlong = along + guest.ov * dt;
+  const nextAcross = lerp(across, guest.ox, clamp(dt * 0.9));
+  [guest.x, guest.z] = liftSpot(lift, nextAlong, nextAcross);
+  const ground = Math.max(
+    heightAt(guest.x, guest.z) + 0.2,
+    rampHeightAt(lift, nextAlong, nextAcross) + 0.06,
+  );
+  guest.y = Math.max(ground, lerp(guest.y, ground, clamp(dt * 5)));
+  const heading = lift.yaw + Math.atan2(nextAcross - across, Math.max(0.01, nextAlong - along));
+  guest.yaw = heading;
+  if (nextAlong >= lift.len + lift.w + guest.oe) {
+    guest.ov = 0;
+    chooseRun(guest, lift);
+  }
+}
+
+// Resultatet fra rideThePark. Det samme genbruges hver gang.
+const parkRide = { side: 0, up: 0, spin: 0, pitch: 0, air: false, item: null };
+
+// Funparken: fører gæsten op over hop og rails eller uden om dem. side er, hvor langt fra midten gæsten vil køre.
+function rideThePark(guest, trail, side) {
+  parkRide.up = parkRide.spin = parkRide.pitch = 0;
+  parkRide.air = false;
+  parkRide.item = null;
+  // På en løjpe med pukler er der ikke plads til at køre uden om, så dér tager alle hoppet
+  const joins = guest.trick || (trail.up.puk && !guest.puk);
+  for (const k of trail.kick) {
+    const s = guest.d - k.d;
+    if (s < -11 || s > 11) {
+      continue;
+    }
+    if (!joins) {
+      side = keepClearOf(k, trail, side, clamp((10 - Math.max(-s, s * 2)) / 5));
+      continue;
+    }
+    side = lerp(side, k.o, clamp((11 - Math.abs(s)) / 6));
+    const flight = !guest.trick ? 5 : k.h > 1.5 ? 11 : 8;
+    if (s > -k.length - 0.6 && s <= 0) {
+      parkRide.item = k;
+      parkRide.pitch = k.pitch;
+    } else if (s > 0 && s < flight) {
+      const u = s / flight;
+      parkRide.up = k.h * (1 - u) + k.h * (guest.trick ? 4.5 : 1.2) * u * (1 - u);
+      parkRide.spin = !guest.trick || guest.id % 3 ? 0 : u * 6.283;
+      parkRide.pitch = k.pitch * (1 - u);
+      parkRide.air = true;
+    }
+  }
+  for (const k of trail.rail) {
+    const s = guest.d - k.d;
+    if (s < -9 || s > RAIL_LENGTH + 6) {
+      continue;
+    }
+    const near = clamp(Math.min(s + 9, RAIL_LENGTH + 6 - s) / 5);
+    if (!guest.trick) {
+      side = keepClearOf(k, trail, side, near);
+      continue;
+    }
+    side = lerp(side, k.o, near);
+    if (s > -3 && s < RAIL_LENGTH + 4) {
+      parkRide.item = k;
+    }
+  }
+  parkRide.side = side;
+}
+
+// Flytter gæsten over på den frie side af et hop eller en rail. amount er, hvor meget den skal flytte sig.
+function keepClearOf(item, trail, side, amount) {
+  const direction = item.o > 0 ? -1 : 1;
+  const free = Math.min(trail.w / 2 - 0.5, item.halfSpan + (item.rail ? 1.5 : 0.7) - Math.abs(item.o));
+  return direction * lerp(side * direction, Math.max(side * direction, free), amount);
+}
+
 // Rykker en gæst et lille stykke frem i det, den er i gang med.
 function updateGuest(guest, dt) {
   const hoursPassed = dt / 16;
@@ -108,7 +187,7 @@ function updateGuest(guest, dt) {
     const v = clamp(dt * 2.2);
     guest.x = lerp(guest.x, x, v);
     guest.z = lerp(guest.z, z, v);
-    guest.y = heightAt(guest.x, guest.z) + 0.1;
+    guest.y = heightAt(guest.x, guest.z) + 0.2;
     guest.yaw = lift.yaw;
     guest.t += dt;
     if (guest.t > 32) {
@@ -142,16 +221,18 @@ function updateGuest(guest, dt) {
       } else {
         [x, z] = liftSpot(
           lift,
-          liftKind === 'mat' ? 0.5 : liftKind === 'drag' ? 1.2 : 1.5,
+          liftKind === 'mat' ? 0.5 : liftKind === 'drag' ? 1.5 - DRAG_BAR.behind : 1.5,
           -lift.w + seatSideOffset(liftType, guest.seat),
         );
       }
       const v = clamp(dt * (hasCabin(lift) ? 2.6 : 2.9));
       guest.x = lerp(guest.x, x, v);
       guest.z = lerp(guest.z, z, v);
-      guest.y = heightAt(guest.x, guest.z) + 0.12;
+      guest.y = heightAt(guest.x, guest.z) + (liftKind === 'chair' ? 0.38 : 0.2);
     }
     guest.yaw = lift.yaw;
+  } else if (guest.st === 'off' && !hasCabin(guest.lift)) {
+    glideOffLift(guest, guest.lift, dt);
   } else if (guest.st === 'off') {
     guest.ot += dt;
     const lift = guest.lift;
@@ -159,7 +240,7 @@ function updateGuest(guest, dt) {
       guest.vis = true;
       const [x, z] = liftSpot(lift, lift.len + lift.w + guest.oe, guest.ox);
       const distance = distanceBetween(guest.x, guest.z, x, z);
-      const v = (hasCabin(lift) ? 3.2 : 5.5) * dt;
+      const v = 3.2 * dt;
       guest.yaw = Math.atan2(x - guest.x, z - guest.z);
       if (distance < v + 0.2) {
         guest.y = heightAt(guest.x, guest.z);
@@ -208,22 +289,6 @@ function updateGuest(guest, dt) {
       (trail.til ? 0.25 + 0.75 * clamp((trail.len - guest.d) / 20) : 1);
     let jumpHeight = 0;
     let spin = 0;
-    if (guest.trick) {
-      for (const k of trail.kick || []) {
-        const s = guest.d - k.d;
-        if (s > -11 && s < 11) {
-          sideOffset = lerp(sideOffset, k.o, clamp((11 - Math.abs(s)) / 6));
-          const F = k.h > 1.5 ? 11 : 8;
-          if (s > -3.6 && s <= 0) {
-            jumpHeight = k.h * (1 + s / 3.6);
-          } else if (s > 0 && s < F) {
-            const u = s / F;
-            jumpHeight = k.h * (1 - u) + k.h * 4.5 * u * (1 - u);
-            spin = guest.id % 3 ? 0 : u * 6.283;
-          }
-        }
-      }
-    }
     if (style === SKI_STYLES.leg && !guest.trick && !guest.puk && trail.len - guest.d > 9) {
       const k = (guest.d + guest.id * 7) % 34;
       if (k < 7) {
@@ -265,12 +330,34 @@ function updateGuest(guest, dt) {
         );
       }
     }
-    const x = curvePoint.x - curvePoint.tz * sideOffset;
-    const z = curvePoint.z + curvePoint.tx * sideOffset;
+    const usesPark = !!trail.up.park && !!trail.kick;
+    if (usesPark) {
+      rideThePark(guest, trail, sideOffset);
+      sideOffset = parkRide.side;
+      jumpHeight += parkRide.up;
+      spin += parkRide.spin;
+    }
+    let x = curvePoint.x - curvePoint.tz * sideOffset;
+    let z = curvePoint.z + curvePoint.tx * sideOffset;
+    if (usesPark && parkRide.item?.rail) {
+      // Railen er lige, også når løjpen svinger
+      const rail = parkRide.item;
+      const along = (x - rail.x) * rail.tx + (z - rail.z) * rail.tz;
+      const near = clamp(Math.min(along + RAIL_ENTRY, RAIL_LENGTH + RAIL_EXIT - along) / RAIL_ENTRY);
+      x = lerp(x, rail.x + rail.tx * along, near);
+      z = lerp(z, rail.z + rail.tz * along, near);
+      spin += 1.57 * near;
+    }
     const blendIn = guest.blend * guest.blend * (3 - 2 * guest.blend);
     guest.x = lerp(curvePoint.x + guest.x0, x, blendIn);
     guest.z = lerp(curvePoint.z + guest.z0, z, blendIn);
     guest.y = heightAt(guest.x, guest.z) + 0.24 + jumpHeight;
+    if (usesPark && parkRide.item) {
+      guest.y = Math.max(guest.y, jumpTop(parkRide.item, guest.x, guest.z, parkRide.item.rail) + 0.12);
+    }
+    guest.flyver = usesPark && parkRide.air && guest.trick;
+    guest.pit = usesPark ? lerp(guest.pit || 0, parkRide.pitch, clamp(dt * 12)) : 0;
+    const offGround = jumpHeight > 0.3 || (usesPark && !!parkRide.item);
     const c = Math.cos(turnPhase) * guest.amp * guest.freq * 1.15;
     guest.yaw = Math.atan2(curvePoint.tx - curvePoint.tz * c, curvePoint.tz + curvePoint.tx * c);
     guest.yaw += spin + (guest.bag ? 3.142 : 0);
@@ -299,6 +386,7 @@ function updateGuest(guest, dt) {
       if (
         previousDistance < f.d &&
         guest.d >= f.d &&
+        !offGround &&
         !isPisteClosed(f.p) &&
         f.p.eff <= (guest.ty === 'bange' ? Math.min(1, guest.sk) : guest.sk + 1) &&
         (state.h < 16.9 || f.p.up.lys) &&
@@ -316,9 +404,9 @@ function updateGuest(guest, dt) {
         }
       }
     }
-    if (guest.fall && guest.d > guest.fall) {
+    if (guest.fall && guest.d > guest.fall && !offGround) {
       tumble(guest);
-    } else if (guest.plop && guest.d > guest.plop && guest.d < trail.len - 4) {
+    } else if (guest.plop && guest.d > guest.plop && guest.d < trail.len - 4 && !offGround) {
       guest.plop = guest.sk === 0 && Math.random() < 0.6 ? guest.d + randomRange(12, 34) : 0;
       guest.st = 'plop';
       guest.t = randomRange(2.5, 5);

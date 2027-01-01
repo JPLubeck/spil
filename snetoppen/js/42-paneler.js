@@ -1093,7 +1093,7 @@ const SHEETS = {
           0.6,
           1.8,
           0.05,
-          priceWord(state.p.mad),
+          priceWord(state.p.mad) + (foodOverprice() ? '. Nogle gæster går uden at købe noget' : ''),
           formatNumber(state.p.mad * 100) + ' %',
         ) +
         (`<h3>Lån</h3><div class="ln"><span>${formatKr(state.loan)}<small>Renten er 0,4 % om dagen. Højst 500.000 kr</small>` +

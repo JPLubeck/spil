@@ -93,6 +93,7 @@ function updateLift(lift, dt) {
   const unloadCar = (i) => {
     lift.seats[i].forEach((guest, k) => {
       guest.st = 'off';
+      guest.ov = 0;
       guest.ot = hasCabin(lift) ? -(k * 0.13 + (liftType.hold ? 0.3 : 0)) : 0;
       guest.oe = hasCabin(lift) ? randomRange(4, 8) : randomRange(5.5, 7.5);
       guest.ox =
@@ -180,6 +181,9 @@ function drawLift(lift) {
   const liftType = LIFT_TYPES[lift.type];
   const liftKind = liftType.k;
   const runsInLoop = isLoopLift(liftKind);
+  if (liftKind === 'drag' && lift.reach?.length !== lift.nc) {
+    lift.reach = Array(lift.nc).fill(0);
+  }
   for (let i = 0; i < lift.nc; i++) {
     carPosition(lift, lift.off + i * lift.gap, curvePoint, liftType.hold ? (i ? 1 : -1) : 0);
     dummyObject.position.set(
@@ -194,6 +198,21 @@ function drawLift(lift) {
       0,
     );
     dummyObject.scale.setScalar(liftKind === 'mat' && !curvePoint.up ? 0 : 1);
+    if (liftKind === 'drag') {
+      // En tom stang er trukket op. Med folk på trækkes den ned og skråt bagud til hoften
+      const isLoaded = lift.seats[i].some((guest) => guest.st === 'ride');
+      const reach = (lift.reach[i] = lerp(lift.reach[i], isLoaded ? 1 : 0, 0.14));
+      const back = (DRAG_BAR.behind - DRAG_BAR.hook + 0.2) * reach;
+      const hipX = curvePoint.x - Math.sin(curvePoint.yaw) * DRAG_BAR.behind;
+      const hipZ = curvePoint.z - Math.cos(curvePoint.yaw) * DRAG_BAR.behind;
+      const drop = lerp(
+        DRAG_BAR.length * 0.42,
+        Math.max(1, dummyObject.position.y - heightAt(hipX, hipZ) - 0.62),
+        reach,
+      );
+      dummyObject.rotation.x = Math.atan2(back, drop);
+      dummyObject.scale.y = Math.hypot(drop, back) / DRAG_BAR.length;
+    }
     dummyObject.updateMatrix();
     dummyObject.rotation.order = 'XYZ';
     lift.cars.setMatrixAt(i, dummyObject.matrix);
@@ -214,14 +233,19 @@ function drawLift(lift) {
         guest.y = carY - 3;
       } else {
         guest.vis = true;
-        guest.x = carX - Math.cos(carYaw) * sideOffset;
-        guest.z = carZ + Math.sin(carYaw) * sideOffset;
-        guest.y =
-          liftKind === 'mat'
-            ? carY + 0.2
-            : liftKind === 'drag'
-              ? heightAt(guest.x, guest.z) + 0.05
-              : carY - 3.6;
+        const behind = liftKind === 'drag' ? DRAG_BAR.behind : 0;
+        guest.x = carX - Math.cos(carYaw) * sideOffset - Math.sin(carYaw) * behind;
+        guest.z = carZ + Math.sin(carYaw) * sideOffset - Math.cos(carYaw) * behind;
+        const along = (guest.x - lift.a[0]) * lift.dx + (guest.z - lift.a[1]) * lift.dz;
+        const ground = heightAt(guest.x, guest.z);
+        if (liftKind === 'mat') {
+          guest.y = carY + 0.2;
+        } else if (liftKind === 'drag') {
+          guest.y = Math.max(ground + 0.2, rampHeightAt(lift, along, -lift.w) + 0.06);
+        } else {
+          // Man sætter sig, mens stolen løfter en fri af gulvet
+          guest.y = lerp(ground + 0.38, carY - 3.6, smoothStep(1.3, 3, along));
+        }
       }
     }
   }

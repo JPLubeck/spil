@@ -232,26 +232,56 @@ const groomerRestText = (machine) =>
   ({ hal: 'Holder i garagen', ud: 'Kører ud af garagen', ind: 'Bakker ind i garagen' })[machine.sted] ||
   'Kører hjem til garagen';
 
+// Siger med ord, om maskinerne kan nå alle løjper, og hvad man ellers skal gøre.
+function groomingAdvice(pisteLength, nightLength) {
+  if (isSummerNow() || !state.pistes.length) {
+    return '';
+  }
+  const missingDrivers = staffNeeded().prep - state.staff.prep;
+  if (missingDrivers > 0) {
+    return `<p class="low">Du mangler ${missingDrivers} ${missingDrivers > 1 ? 'førere' : 'fører'}, så maskinerne når mindre. Ansæt flere under Ansatte.</p>`;
+  }
+  const missingLength = pisteLength - nightLength;
+  if (missingLength < 50) {
+    return '<p><b>Maskinerne kan nå alle dine løjper på en nat.</b></p>';
+  }
+  const machines = Math.ceil(missingLength / Math.max(500, nightLength / ownedGroomers()));
+  const freeBays = groomerGarages().reduce((a, garage) => a + GROOMERS_PER_GARAGE - groomersIn(garage), 0);
+  return (
+    `<p class="low">De når ikke ca. ${formatNumber(Math.round(missingLength / 100) * 100)} m løjpe, som bliver slidt. ` +
+    `Køb ${machines} ${machines > 1 ? 'maskiner' : 'maskine'} mere for at nå det hele` +
+    (machines > freeBays ? ', og byg en garage til, så der er plads.' : '.') +
+    '</p>'
+  );
+}
+
 // Linjerne i panelet, når man trykker på en garage.
 const garageInfo = (garage) => {
-  const own = groomers.filter((machine) => machine.garage === garage);
-  const outside = own.filter((machine) => machine.sted !== 'hal').length;
-  const missing = staffNeeded().prep - state.staff.prep;
+  // Antallet tages fra garagen, for en nykøbt maskine står der først i 3D, når uret går
+  const total = groomersIn(garage);
+  const outside = groomers.filter((machine) => machine.garage === garage && machine.sted !== 'hal').length;
+  const pisteLength = state.pistes.reduce((a, p) => a + p.len, 0) * 10;
+  const nightLength = groomingRate() * 140;
+  const where = !outside
+    ? 'holder i garagen'
+    : outside === total
+      ? 'er ude at køre'
+      : `${outside} er ude at køre, ${total - outside} holder i garagen`;
   return (
     infoLine(
-      'Pistemaskiner',
-      `${groomersIn(garage)} af ${GROOMERS_PER_GARAGE}`,
-      outside ? `${outside} ude at køre lige nu` : 'Alle holder i garagen',
+      'Lige nu',
+      outside && outside < total
+        ? where
+        : `${total > 1 ? `Alle ${total} maskiner` : 'Maskinen'} ${where}`,
     ) +
+    infoLine('Dine løjper i alt', `${formatNumber(Math.round(pisteLength / 100) * 100)} m`) +
     infoLine(
-      'Når på en nat',
-      `ca. ${formatNumber(Math.round((groomingRate() * 14) / 10) * 100)} m`,
-      `Alle dine maskiner tilsammen. Du har ${formatNumber(state.pistes.reduce((a, p) => a + p.len, 0) * 10)} m løjpe`,
+      'Maskinerne når på en nat',
+      `ca. ${formatNumber(Math.round(nightLength / 100) * 100)} m`,
+      groomerGarages().length > 1 ? 'Maskinerne fra alle dine garager tilsammen' : '',
     ) +
+    groomingAdvice(pisteLength, nightLength) +
     infoLine('Førere', `${state.staff.prep} af ${staffNeeded().prep}`) +
-    (missing > 0
-      ? `<p class="low">Du mangler ${missing} ${missing > 1 ? 'førere' : 'fører'}, så maskinerne når mindre. Ansæt flere under Ansatte.</p>`
-      : '') +
     '<div class="act"><button class="go" data-open2="natten">Vælg nattens løjper</button></div>'
   );
 };

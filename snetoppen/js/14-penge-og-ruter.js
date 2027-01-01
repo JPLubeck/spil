@@ -74,6 +74,7 @@ function newGameState(id) {
     bad: 0,
     tipOff: false,
     garager: 1,
+    liftlys: 1,
     acc: { n: [0, 0, 0], w: 0, c: 0 },
     saved: 0,
   };
@@ -110,6 +111,20 @@ const isOnJump = (x, z, r, k, px, pz, e = 0) => {
   return s > -31 * k - e && s < 52 * k + e && o < (s < 0 ? 3 : 8) * k + e;
 };
 
+// Om et punkt ligger i sporet under en lift, hvor folk står på sneen.
+const isInLiftTrack = (lift, x, z, margin) => {
+  if (!['drag', 'mat'].includes(LIFT_TYPES[lift.type].k)) {
+    return false;
+  }
+  const along = (x - lift.a[0]) * lift.dx + (z - lift.a[1]) * lift.dz;
+  const across = (x - lift.a[0]) * lift.dz - (z - lift.a[1]) * lift.dx;
+  return along > 0 && along < lift.len && Math.abs(across) < lift.w + 2 + margin;
+};
+
+// Om et punkt ligger ved startskuret, tribunen eller resultattavlen på en løjpe.
+const isAtRaceEquipment = (x, z, margin) =>
+  state.pistes.some((p) => p.up.arena && p.udstyr?.some((q) => distanceBetween(x, z, q.x, q.z) < q.r + margin));
+
 // Skjuler træer og sten, hvor der er bygget, og viser dem igen bagefter.
 function clearTrees() {
   const pisteAreas = [
@@ -124,6 +139,7 @@ function clearTrees() {
       !isInsideTrack(item.x, item.z, pisteAreas, 2.6) &&
       !isInsideTrack(item.x, item.z, roads, 2.2) &&
       plazaField(item.x, item.z) > 2 &&
+      !isAtRaceEquipment(item.x, item.z, 1.5) &&
       !(state.tog && item.z > 157 && item.z < 178);
     if (visible) {
       for (const b of state.b) {
@@ -182,8 +198,11 @@ function clearTrees() {
       ) &&
       !state.lifts.some(
         (lift) =>
-          distanceBetween(item.x, item.z, ...lift.a) < 9 || distanceBetween(item.x, item.z, ...lift.b) < 9,
-      );
+          distanceBetween(item.x, item.z, ...lift.a) < 9 ||
+          distanceBetween(item.x, item.z, ...lift.b) < 9 ||
+          isInLiftTrack(lift, item.x, item.z, item.s),
+      ) &&
+      !isAtRaceEquipment(item.x, item.z, item.s);
     if (visible !== item.on) {
       setRockVisible(i, visible);
     }

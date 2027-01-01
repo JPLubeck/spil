@@ -125,6 +125,8 @@ canvas.addEventListener('pointermove', (e) => {
     }
     pointerTravel = Math.max(pointerTravel, 20);
     if (grabbedPoint !== null) {
+      // Gør panelet lille på telefonen, så man kan se, hvor man trækker hen
+      byId('tool').classList.add('trk');
       const q = pickGround(
         e.clientX,
         e.clientY -
@@ -228,6 +230,7 @@ const endPointer = (evt) => {
   }
   const pointer = activePointers.get(evt.pointerId);
   activePointers.delete(evt.pointerId);
+  byId('tool').classList.remove('trk');
   lastPinch = null;
   if (!pointer || evt.type === 'pointercancel') {
     removePreviewBand();

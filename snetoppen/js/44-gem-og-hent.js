@@ -339,6 +339,18 @@ function loadGame(slot, o) {
       addGaragesToOldGame();
       refreshNetwork();
     }
+    if (!o.liftlys) {
+      // Før fulgte lys på liften med løjpens lys. Det har man betalt for og beholder det
+      for (const lift of state.lifts) {
+        if (lift.runs.some((piste) => piste.up.lys)) {
+          lift.up.lys = 1;
+          removeFromScene(lift.mesh);
+          initLift(lift);
+        }
+      }
+      state.liftlys = 1;
+      refreshNetwork();
+    }
   } else {
     addStartingPaths();
     const liftBottom = [-14, 40];

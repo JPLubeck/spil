@@ -257,13 +257,19 @@ const upgradeList = (target) => {
       .map(([k, upgrade]) => {
         const ownedCount = target.up[k] || 0;
         const cost = upgradeCost(target, k);
+        const included = upgrade.med || 0;
         return (
           `<div class="ln"><span>${k === 'komf' && target.kind === 'lift' && hasCabin(target) ? 'Komfortkabiner' : upgrade.n}<small>${upgrade.i}. ` +
           (ownedCount < upgrade.max
-            ? '<b class="' + (canAfford(cost) ? '' : 'low') + '">' + formatKr(cost) + '</b>'
+            ? (included ? 'En mere koster ' : '') +
+              '<b class="' +
+              (canAfford(cost) ? '' : 'low') +
+              '">' +
+              formatKr(cost) +
+              '</b>'
             : 'Fuldt udbygget') +
           `</small></span><div class="step"><button data-u="${k}:-1"` +
-          ` aria-label="Fjern ${upgrade.n}" ${ownedCount ? '' : 'disabled'}>−</button><b>${ownedCount} / ${upgrade.max}</b>` +
+          ` aria-label="Fjern ${upgrade.n}" ${ownedCount ? '' : 'disabled'}>−</button><b>${ownedCount + included} / ${upgrade.max + included}</b>` +
           `<button data-u="${k}:1" aria-label="Køb ${upgrade.n}" ${ownedCount < upgrade.max && canAfford(cost) ? '' : 'disabled'}>+</button>` +
           '</div></div>'
         );

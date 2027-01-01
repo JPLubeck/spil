@@ -184,10 +184,66 @@ function findSnowPlazas() {
   }
 }
 
+// Punkterne langs de lifte, hvor folk står på sneen: slæbelifte og rullebånd.
+const liftTracks = () =>
+  state.lifts
+    .filter((lift) => ['drag', 'mat'].includes(LIFT_TYPES[lift.type].k))
+    .map((lift) => {
+      const count = Math.max(4, Math.round(lift.len / 1.2));
+      const points = Array.from({ length: count + 1 }, (_, i) => {
+        const d = (lift.len * i) / count;
+        return { d, x: lift.a[0] + lift.dx * d, z: lift.a[1] + lift.dz * d, tx: lift.dx, tz: lift.dz };
+      });
+      return { lift, points, halfWidth: lift.w + 1.9 };
+    });
+
+// Den del af sporene, hvor jorden nedenunder skal sænkes, så klipper ikke stikker op gennem sneen.
+// Ved stationer og gader bliver jorden, som den er.
+const loweredLiftTracks = () =>
+  liftTracks().map(({ lift, points, halfWidth }) => ({
+    w: 2 * halfWidth, // lowerSnowUnderPistes trækker selv 0,3 fra
+    s: points.filter(
+      (q) =>
+        q.d > 4 &&
+        q.d < lift.len - 4 &&
+        [-halfWidth - 1, 0, halfWidth + 1].every((a) => snowBesideStreets(q.x - q.tz * a, q.z + q.tx * a) > 0.99),
+    ),
+  }));
+
+// Lægger et spor af kørt sne under slæbelifte og rullebånd, så folk ikke kører hen over klipper.
+function drawLiftTracks() {
+  for (const { lift, points, halfWidth } of liftTracks()) {
+    const mesh = stripMesh(
+      points,
+      lift.len,
+      0.17,
+      [
+        [-halfWidth - 1.5, -0.1, 0],
+        [-halfWidth - 0.6, 0, 1],
+        [-halfWidth, 0, 1],
+        [-halfWidth * 0.66, 0, 1],
+        [-halfWidth * 0.33, 0, 1],
+        [0, 0, 1],
+        [halfWidth * 0.33, 0, 1],
+        [halfWidth * 0.66, 0, 1],
+        [halfWidth, 0, 1],
+        [halfWidth + 0.6, 0, 1],
+        [halfWidth + 1.5, -0.1, 0],
+      ],
+      addThawLayer(makePlazaMaterial(), THAW.v, 'løjpe'),
+      0.9,
+      { uv: [9, 9], fade: false, mask: snowBesideStreets, col: () => [0.965, 0.975, 0.985] },
+    );
+    scene.add(mesh);
+    plazaMeshes.push(mesh);
+  }
+}
+
 // Lægger sneen på pladserne. Den følger jorden og går op ad stationens gulv, så gulvet ikke stikker frem.
 function drawSnowPlazas() {
   plazaMeshes.forEach(removeFromScene);
   plazaMeshes = [];
+  drawLiftTracks();
   for (const plaza of snowPlazas) {
     const x0 = Math.floor(plaza.x0);
     const z0 = Math.floor(plaza.z0);

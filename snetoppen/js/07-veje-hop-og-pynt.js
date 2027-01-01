@@ -540,6 +540,17 @@ function skiJumpPoint(x, z, r, k, s, q = 1) {
   return jumpPoint;
 }
 
+// Om bjerget er så stejlt oven for hoppet, at rampen ville gå ned i sneen.
+const isJumpRampBuried = (x, z, r, k) => {
+  for (let s = -28 * k; s < 0; s += k) {
+    const p = skiJumpPoint(x, z, r, k, s);
+    if (heightAt(p.x, p.z) > p.y + 0.3) {
+      return true;
+    }
+  }
+  return false;
+};
+
 // Retningen lige ned ad bakken.
 const downhillDirection = (x, z) =>
   Math.atan2(heightAt(x - 3, z) - heightAt(x + 3, z), heightAt(x, z - 3) - heightAt(x, z + 3));

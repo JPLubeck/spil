@@ -204,6 +204,13 @@ function drawLightMap() {
   }
   for (const l of state.lifts) {
     l.mesh?.traverse((m) => addLamp(m, 0.25));
+    // Projektørerne på en lift med lys er stærkere end vinduerne
+    for (const [x, z] of l.lamper || []) {
+      const k = cellIndex(x, z);
+      if (k >= 0) {
+        light[k] = 16;
+      }
+    }
   }
   for (const b of state.b) {
     if (b.t === 'baal') {
@@ -451,13 +458,16 @@ function draw(dt) {
         : 0;
     const lyingDown = st === 'down' || st === 'sled';
     dummyObject.position.set(g.x, g.y + walkBounce + (on ? 0.05 : 0.02) + (onSled ? 0.05 : 0), g.z);
+    const tilt = st === 'ski' ? g.pit || 0 : 0;
+    dummyObject.rotation.order = tilt ? 'YXZ' : 'XYZ';
     dummyObject.rotation.set(
-      0,
+      tilt,
       g.yaw,
       lyingDown ? 1.45 : st === 'ski' || st === 'pud' || st === 'lær' ? g.lean || 0 : 0,
     );
     dummyObject.scale.setScalar(g.sc);
     dummyObject.updateMatrix();
+    dummyObject.rotation.order = 'XYZ';
     const onSnowboard = g.br && g.age > 9 && !g.xc;
     const pose =
       walksOnSkis && st === 'walk' && !g.glide && !onSnowboard
@@ -498,11 +508,15 @@ function draw(dt) {
                       ? liftKind === 'chair'
                         ? 'sit'
                         : liftKind === 'drag'
-                          ? 'plow'
+                          ? 'traek'
                           : 'stand'
+                      : st === 'off' && on
+                        ? 'glid'
                       : st === 'ski' || g.glide
                         ? onSled
                           ? 'sit'
+                          : st === 'ski' && g.flyver
+                          ? 'grab'
                           : st === 'ski' && g.sk > 1 && !(g.puk && g.piste?.up.puk)
                             ? poseForStyle(g, onSnowboard)
                             : onSnowboard
