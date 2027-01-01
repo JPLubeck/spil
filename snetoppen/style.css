@@ -347,6 +347,8 @@ p {
 }
 #sB {
   overflow-y: auto;
+  /* Panelet tegnes tit igen. Uden denne linje ruller browseren det selv nedad. */
+  overflow-anchor: none;
   padding: 4px 16px 22px;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;

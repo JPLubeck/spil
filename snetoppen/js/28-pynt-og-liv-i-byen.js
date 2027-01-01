@@ -204,20 +204,13 @@ busMesh.children[0].castShadow = true;
 scene.add(busMesh);
 
 // Formen på en pistemaskine.
-const groomerGeometry = buildGeometry((b) => {
-  for (const s of [-1, 1]) {
-    b.rb(0.9, 1, 4.2, s * 1.35, 0, 0, 0x2b3136, 0.4);
-  }
-  b.rb(2.2, 0.95, 3.7, 0, 0.7, 0, 0xd3222c, 0.2);
-  b.rb(2.05, 1.45, 1.6, 0, 1.6, 0.7, 0x20384c, 0.25);
-  b.rb(2.2, 0.26, 1.75, 0, 2.92, 0.7, 0xd3222c, 0.1);
-  b.cyl(0.12, 0.12, 0.25, 0.6, 3.15, 0.7, 0xf0a61d, 8);
-  b.box(4.6, 1, 0.25, 0, 0.1, 2.7, 0xf0b323);
-  b.box(4.4, 0.5, 1, 0, 0.2, -2.7, 0x44525c);
-});
+const groomerGeometry = buildGeometry((b) => addGroomerShape(b, 0, 0, 0));
+
+// Så mange pistemaskiner kan der højst tegnes på én gang.
+const MAX_GROOMERS = 24;
 
 // Tegner alle pistemaskiner på én gang.
-const groomerMeshes = new three.InstancedMesh(groomerGeometry, modelMaterial, 12);
+const groomerMeshes = new three.InstancedMesh(groomerGeometry, modelMaterial, MAX_GROOMERS);
 
 groomerMeshes.castShadow = true;
 
@@ -226,6 +219,45 @@ groomerMeshes.frustumCulled = false;
 groomerMeshes.count = 0;
 
 scene.add(groomerMeshes);
+
+// Lygterne på pistemaskinerne. De bliver kun tegnet, når det er mørkt.
+const groomerLamps = new three.InstancedMesh(buildGeometry(addGroomerLamps), glowMaterial, MAX_GROOMERS);
+
+// Lyset fra maskinernes lygter hen over sneen. Det er kraftigst ved maskinen og forsvinder udad.
+const groomerBeams = new three.InstancedMesh(
+  (() => {
+    const builder = new ModelBuilder();
+    const near = new three.Color(0x8a7448);
+    const dark = new three.Color(0x000000);
+    const middle = new three.Color(0x453a24);
+    const point = (x, z) => vector3(x, 0.35, z);
+    for (const s of [-1, 1]) {
+      builder.tri(point(0, 3.1), point(s * 2.2, 3.1), point(s * 4.2, 9), near, dark, dark);
+      builder.tri(point(0, 3.1), point(s * 4.2, 9), point(0, 9), near, dark, middle);
+      builder.tri(point(0, 9), point(s * 4.2, 9), point(s * 4.5, 16), middle, dark, dark);
+      builder.tri(point(0, 9), point(s * 4.5, 16), point(0, 18), middle, dark, dark);
+    }
+    return builder.geo();
+  })(),
+  new three.MeshBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    blending: three.AdditiveBlending,
+    depthWrite: false,
+    side: three.DoubleSide,
+    fog: false,
+  }),
+  MAX_GROOMERS,
+);
+
+for (const mesh of [groomerLamps, groomerBeams]) {
+  mesh.frustumCulled = false;
+  mesh.visible = false;
+  mesh.count = 0;
+  scene.add(mesh);
+}
+
+groomerBeams.renderOrder = 3;
 
 // Formen på en bil.
 const carGeometry = buildGeometry((b) => {

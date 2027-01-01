@@ -6,7 +6,7 @@
 */
 
 // Pistemaskiner: spilleren vælger, hvad der køres i nat. Resten tages efter, hvor slidt det er
-// De pistemaskiner, der er ude at køre.
+// Alle spillerens pistemaskiner. De holder i garagen om dagen, se js/19a-pistegarage.js.
 let groomers = [];
 
 // Om det er tid til at køre løjperne glatte.
@@ -26,7 +26,7 @@ const isGroomed = (p) => state.prepG?.[p.name] === groomingDay();
 const isFreshGroomed = (p) => state.prepG?.[p.name] === state.day && state.h < 15 && p.rode < 12 + p.len / 6;
 
 // Hvor mange meter løjpe holdet kan nå på en time i spillet.
-const groomingRate = () => (state.staff.prep * 150 * Math.min(1.3, staffCoverage('prep')) * 0.88) / 14;
+const groomingRate = () => (groomingDrivers() * 150 * Math.min(1.3, staffCoverage('prep')) * 0.88) / 14;
 
 // Rækkefølgen for løjperne: spillerens valg først, så de mest slidte.
 const groomingQueue = () => {
@@ -39,39 +39,36 @@ const groomingQueue = () => {
 
 // Fordeler pistemaskinerne og gør løjperne glatte om natten.
 function stepGroomers(hours) {
+  syncGroomers();
+  assignGroomers(hours);
+  moveGroomers(hours);
+}
+
+// Giver maskinerne deres løjper og regner ud, hvor meget de når.
+function assignGroomers(hours) {
   if (isSummerNow()) {
-    groomers = [];
+    for (const machine of groomers) {
+      machine.p = null;
+    }
     for (const piste of state.pistes) {
       piste.q = Math.min(100, piste.q + hours * 7 * staffCoverage('prep'));
     }
     return;
   }
-  if (!isGroomingTime() || !state.staff.prep) {
-    if (groomers.length) {
-      groomers = [];
-    }
+  // Kun de maskiner, der er førere til, kører ud. Resten bliver i garagen
+  const machineCount = isGroomingTime() ? Math.ceil(groomingDrivers() / DRIVERS_PER_GROOMER) : 0;
+  for (const machine of groomers.slice(machineCount)) {
+    machine.p = null;
+  }
+  if (!machineCount) {
     return;
   }
-  const machineCount = Math.min(12, Math.max(1, Math.ceil(state.staff.prep / 3)), state.pistes.length);
-  while (groomers.length < machineCount) {
-    groomers.push({
-      mask: 1,
-      navn: 'Pistemaskine ' + (groomers.length + 1),
-      x: 0,
-      y: 0,
-      z: 0,
-      yaw: 0,
-      p: null,
-      f: 0,
-    });
-  }
-  groomers.length = machineCount;
   state.prepG = state.prepG || {};
   const metersEach = (groomingRate() / machineCount) * hours;
   state.prepF = state.prepF || {};
   const progress = state.prepF;
   const machinesOn = (piste) => groomers.filter((other) => other.p === piste).length;
-  for (const machine of groomers) {
+  for (const machine of groomers.slice(0, machineCount)) {
     if (machine.p && (!state.pistes.includes(machine.p) || !canGroomNow(machine.p) || isGroomed(machine.p))) {
       machine.p = null;
     }
@@ -108,37 +105,37 @@ function wearUngroomed() {
   }
 }
 
-// Placerer pistemaskinerne på løjperne, op ad den ene side og ned ad den anden.
+// Tegner alle pistemaskiner, både dem i garagen og dem, der er ude at køre.
 function drawGroomers() {
   let count = 0;
+  let litCount = 0;
+  const isDark = LIGHT_MAP.n.value > 0.15;
   for (const machine of groomers) {
-    const piste = machine.p;
-    if (!piste) {
-      continue;
+    if (count >= MAX_GROOMERS) {
+      break;
     }
-    const goingUp = machine.f < 0.5;
-    const along = clamp((goingUp ? 1 - machine.f * 2 : machine.f * 2 - 1) * piste.len, 0.5, piste.len - 0.5);
-    const direction = goingUp ? -1 : 1;
-    const offset = piste.up.puk ? -piste.w * 0.25 : direction * Math.min(piste.w * 0.25, 3);
-    pointOnPiste(piste, along, curvePoint);
-    const x = curvePoint.x - curvePoint.tz * offset;
-    const z = curvePoint.z + curvePoint.tx * offset;
-    machine.x = x;
-    machine.z = z;
-    machine.y = heightAt(x, z) + 0.25;
-    machine.yaw = Math.atan2(curvePoint.tx * direction, curvePoint.tz * direction);
+    const { x, z, yaw } = machine;
+    const inGarage = ['hal', 'ud', 'ind'].includes(machine.sted) && distanceOutOfGarage(machine) < 8;
+    const dx = Math.sin(yaw) * 2;
+    const dz = Math.cos(yaw) * 2;
+    const rise = inGarage ? 0 : heightAt(x + dx, z + dz) - heightAt(x - dx, z - dz);
+    machine.y = inGarage ? machine.garage.y + 0.3 : heightAt(x, z) + 0.25;
     dummyObject.position.set(x, machine.y, z);
-    const rise =
-      heightAt(x + curvePoint.tx * direction * 2, z + curvePoint.tz * direction * 2) -
-      heightAt(x - curvePoint.tx * direction * 2, z - curvePoint.tz * direction * 2);
     dummyObject.rotation.order = 'YXZ';
-    dummyObject.rotation.set(-Math.atan(rise / 4), machine.yaw, 0);
+    dummyObject.rotation.set(-Math.atan(rise / 4), yaw, 0);
     dummyObject.scale.setScalar(1);
     dummyObject.updateMatrix();
     dummyObject.rotation.order = 'XYZ';
-    if (count < 12) {
-      groomerMeshes.setMatrixAt(count++, dummyObject.matrix);
+    groomerMeshes.setMatrixAt(count++, dummyObject.matrix);
+    if (isDark && !inGarage) {
+      groomerLamps.setMatrixAt(litCount, dummyObject.matrix);
+      groomerBeams.setMatrixAt(litCount++, dummyObject.matrix);
     }
+  }
+  for (const mesh of [groomerLamps, groomerBeams]) {
+    mesh.visible = litCount > 0;
+    mesh.count = litCount;
+    mesh.instanceMatrix.needsUpdate = true;
   }
   return count;
 }

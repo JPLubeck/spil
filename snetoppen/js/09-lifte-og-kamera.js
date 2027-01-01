@@ -1128,7 +1128,27 @@ function buildStation(
   };
   const steel = 0x5c6a74;
   const pale = 0xe6ebee;
-  const deck = 0xdfe8f0;
+  const deck = 0xb4bbc1;
+  // Husker gulvets sted og mål, så sneen på samlingspladsen kan gå op til kanten
+  {
+    const isCabin = kind !== 'drag' && kind !== 'chair';
+    const [u, x] =
+      kind === 'drag'
+        ? [isBottom ? -0.5 : -1, -0.3]
+        : [(stationLength - halfTrack) / 2 - (isCabin ? 2 : 1.8), isCabin ? 0 : -0.4];
+    const [a, c] = groundPoint(u, x);
+    lift.deck = lift.deck || {};
+    lift.deck[isBottom ? 'a' : 'b'] = {
+      x: a,
+      z: c,
+      dx,
+      dz,
+      y: floorLevel + (isCabin ? 0.18 : 0.13),
+      isBare: isCabin,
+      halfWidth: (2 * halfTrack + (kind === 'drag' ? 4.5 : carWidth + (isCabin ? 7 : 4.5))) / 2,
+      halfLength: (kind === 'drag' ? 9 : stationLength + halfTrack + (isCabin ? 9 : 7)) / 2,
+    };
+  }
   // Hjulet
   {
     const [a, c] = [stationPoint.x, stationPoint.z];
@@ -1336,9 +1356,9 @@ function buildStation(
     const gateLine = -(halfTrack + (kind === 'gondola' ? 5 : 2.4));
     // Måtte, vente- og sætte-sig-linje
     if (kind === 'chair') {
-      addBlock(carWidth + 0.5, 0.06, halfTrack + 4.2, -halfTrack, 0.1, -0.6, 0x2b3a3a, 0.02);
-      addBlock(carWidth + 0.5, 0.07, 0.22, -halfTrack, 0.12, -1.6, 0xd3222c, 0.02);
-      addBlock(carWidth + 0.5, 0.07, 0.22, -halfTrack, 0.12, 1.3, 0x1f8f4d, 0.02);
+      addBlock(carWidth + 0.5, 0.06, halfTrack + 4.2, -halfTrack, 0.3, -0.6, 0x2b3a3a, 0.02);
+      addBlock(carWidth + 0.5, 0.07, 0.22, -halfTrack, 0.32, -1.6, 0xd3222c, 0.02);
+      addBlock(carWidth + 0.5, 0.07, 0.22, -halfTrack, 0.32, 1.3, 0x1f8f4d, 0.02);
     }
     // Låger
     for (let i = 0; i <= gateCount; i++) {

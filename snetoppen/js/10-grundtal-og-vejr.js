@@ -185,6 +185,14 @@ const BUILDING_TYPES = {
     up: 120,
     i: 'Gæsterne savner dem hurtigt',
   },
+  garage: {
+    n: 'Garage',
+    c: 35e3,
+    r: 11.5,
+    st: 0,
+    up: 400,
+    i: 'Med 1 pistemaskine. Den kører løjperne glatte om natten og holder i garagen om dagen',
+  },
   redning: {
     n: 'Redningsstation',
     c: 30e3,
@@ -299,7 +307,7 @@ const BUILDING_TYPES = {
 // De ni slags ansatte med grundløn og opgave.
 const STAFF_TYPES = {
   lift: { n: 'Liftpersonale', w: 800, i: 'Uden nok folk kører lifterne langsommere' },
-  prep: { n: 'Pistemaskineførere', w: 1000, i: 'Gør løjperne glatte om natten' },
+  prep: { n: 'Pistemaskineførere', w: 1000, i: 'Gør løjperne glatte om natten. 3 til hver pistemaskine' },
   red: { n: 'Reddere', w: 950, i: 'Henter gæster, der er faldet' },
   tek: { n: 'Teknikere', w: 1000, i: 'Reparerer og forebygger nedbrud' },
   lær: { n: 'Skilærere', w: 850, i: 'Underviser på skiskolen' },
@@ -385,6 +393,13 @@ const BUILDING_UPGRADES = {
   amb: { n: 'Flere sneambulancer', max: 2, k: 0.2, i: 'Henter flere patienter på stationerne ad gangen' },
 };
 
+BUILDING_UPGRADES.maskine = {
+  n: 'Flere pistemaskiner',
+  max: 5,
+  k: 0.7,
+  i: 'Hver maskine når op til 4.000 m løjpe på en nat',
+};
+
 BUILDING_UPGRADES.dæk = { n: 'Etage mere', max: 2, k: 1.2, i: '21 pladser mere oven på' };
 
 // Hvilke udvidelser hver slags bygning kan få.
@@ -393,6 +408,7 @@ const UPGRADES_BY_BUILDING = {
   hytte: ['etage', 'std', 'morgen'],
   hotel: ['etage', 'std', 'morgen', 'spa'],
   grand: ['etage', 'std', 'morgen', 'spa'],
+  garage: ['maskine'],
   redning: ['redder', 'scoot'],
   hospital: ['senge', 'amb', 'redder', 'heli'],
   ...Object.fromEntries(

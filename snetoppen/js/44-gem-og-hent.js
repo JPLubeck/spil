@@ -335,6 +335,10 @@ function loadGame(slot, o) {
       );
     }
     refreshNetwork();
+    if (!o.garager) {
+      addGaragesToOldGame();
+      refreshNetwork();
+    }
   } else {
     addStartingPaths();
     const liftBottom = [-14, 40];
@@ -363,6 +367,9 @@ function loadGame(slot, o) {
     }
     refreshNetwork();
     if (levelInfo) {
+      // I banerne med mål er den første garage bygget, så pengene passer til opgaverne
+      giveGarages(1);
+      refreshNetwork();
       state.money = levelInfo.money;
       state.loan = levelInfo.loan || 0;
       state.day = state.d0 = levelInfo.day || 1;

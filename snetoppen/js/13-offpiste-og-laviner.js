@@ -887,7 +887,7 @@ function stepAvalanches(dt, speedFactor) {
           (dt / 16) *
           speedFactor *
           (0.3 +
-            (state.staff.prep ? 0.45 * staffCoverage('prep') : 0) +
+            (groomingDrivers() ? 0.45 * staffCoverage('prep') : 0) +
             (state.staff.lav ? 0.45 * staffCoverage('lav') : 0));
         debrisTimer -= dt;
         if (debrisTimer < 0) {
@@ -967,7 +967,7 @@ const clearingHours = (p) =>
     0.5,
     p.lav.h /
       (0.3 +
-        (state.staff.prep ? 0.45 * staffCoverage('prep') : 0) +
+        (groomingDrivers() ? 0.45 * staffCoverage('prep') : 0) +
         (state.staff.lav ? 0.45 * staffCoverage('lav') : 0)),
   );
 

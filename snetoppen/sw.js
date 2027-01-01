@@ -5,7 +5,7 @@
   Kommer der nye filer til, eller får en fil nyt navn, skal listen FILES også rettes.
 */
 
-const VERSION = 'dd2aaff737';
+const VERSION = 'dd2aaff740';
 const CACHE_NAME = 'snetoppen-' + VERSION;
 const FILES = [
   './',
@@ -26,7 +26,9 @@ const FILES = [
   'js/04-bygninger.js',
   'js/05-terraen.js',
   'js/06-loejper.js',
+  'js/06a-samlingspladser.js',
   'js/07-veje-hop-og-pynt.js',
+  'js/07a-gadehjoerner.js',
   'js/08-figurer.js',
   'js/09-lifte-og-kamera.js',
   'js/10-grundtal-og-vejr.js',
@@ -39,6 +41,7 @@ const FILES = [
   'js/17-gaester.js',
   'js/18-reklame-og-foelg-gaest.js',
   'js/19-pistemaskiner-rival-og-show.js',
+  'js/19a-pistegarage.js',
   'js/20-trafik.js',
   'js/21-dyr-og-sommer.js',
   'js/22-kendte-gaester.js',

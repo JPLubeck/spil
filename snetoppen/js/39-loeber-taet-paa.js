@@ -125,6 +125,9 @@ function buildCloseUp(raceData) {
     }
   };
   borderSigns.forEach(hideObject);
+  if (piste && !piste.mtb && !raceData.b) {
+    plazaMeshes.forEach(hideObject);
+  }
   for (const q of state.pistes) {
     (q.mesh?.userData.spor || []).forEach(hideObject);
   }

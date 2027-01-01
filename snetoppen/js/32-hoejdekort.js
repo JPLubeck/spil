@@ -33,7 +33,7 @@ function updateFunnels() {
         for (let i = 0; i <= n; i++) {
           const x = lerp(A[0], C[0], i / n);
           const z = lerp(A[1], C[1], i / n);
-          if (isInsideTrack(x, z, otherPistes, 1.2) || isInsideStation(lift, x, z)) {
+          if (isInsideTrack(x, z, otherPistes, 1.2) || isInsideStation(lift, x, z) || plazaField(x, z) < 0.3) {
             prevPost = null;
             continue;
           }
@@ -54,7 +54,7 @@ function updateFunnels() {
       };
       for (const e of [-1, 1]) {
         let prevPost = null;
-        for (let d = p.len - 20; d < p.len - 3; d += 5.5) {
+        for (let d = p.len - 20; d < p.len - 8; d += 5.5) {
           pointOnPiste(p, d, curvePoint);
           const o = e * (halfWidth + 0.5);
           const c = [curvePoint.x - curvePoint.tz * o, curvePoint.z + curvePoint.tx * o];

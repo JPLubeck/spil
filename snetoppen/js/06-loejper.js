@@ -22,7 +22,6 @@ function samplePiste(points) {
   const curveLength = curve.getLength();
   const stepCount = Math.max(4, Math.round(curveLength / 1.3));
   const samples = [];
-  let totalLength = 0;
   curve.getSpacedPoints(stepCount).forEach((p, i, a) => {
     samples.push({ x: p.x, z: p.z });
   });
@@ -35,6 +34,12 @@ function samplePiste(points) {
       p.z = lerp(p.z, (a.z + b.z) / 2, 0.5);
     }
   }
+  return measureTrack(samples);
+}
+
+// Måler højde, afstand, retning og stejlhed for hvert punkt på en løjpe eller vej.
+function measureTrack(samples) {
+  let totalLength = 0;
   samples.forEach((p, i) => {
     p.y = heightAt(p.x, p.z);
     if (i) {
@@ -45,7 +50,7 @@ function samplePiste(points) {
   });
   samples.forEach((p, i) => {
     const a = samples[Math.max(0, i - 1)];
-    const b = samples[Math.min(stepCount, i + 1)];
+    const b = samples[Math.min(samples.length - 1, i + 1)];
     const tangentLength = Math.hypot(b.x - a.x, b.z - a.z) || 1;
     p.tx = (b.x - a.x) / tangentLength;
     p.tz = (b.z - a.z) / tangentLength;
@@ -137,6 +142,33 @@ function stripMesh(
   mesh.receiveShadow = true;
   mesh.renderOrder = drawOrder;
   return mesh;
+}
+
+// Samler flere bånd med samme overflade til ét, så grafikkortet kun skal tegne én ting.
+function mergeStrips(strips) {
+  const merged = new three.BufferGeometry();
+  const triangles = [];
+  const values = { position: [], uv: [], color: [], normal: [] };
+  let first = 0;
+  for (const strip of strips) {
+    const { attributes, index } = strip.geometry;
+    for (const name in values) {
+      for (const v of attributes[name].array) {
+        values[name].push(v);
+      }
+    }
+    for (const i of index.array) {
+      triangles.push(i + first);
+    }
+    first += attributes.position.count;
+    strip.geometry.dispose();
+  }
+  for (const name in values) {
+    merged.setAttribute(name, new three.Float32BufferAttribute(values[name], name === 'uv' ? 2 : name === 'color' ? 4 : 3));
+  }
+  merged.setIndex(triangles);
+  strips[0].geometry = merged;
+  return strips[0];
 }
 
 // Indstillinger, så et bånd ligger pænt oven på sneen uden at flimre.
@@ -440,10 +472,17 @@ function pisteMesh(piste, heightOffset = 0.2, isPreview, others = [], drawOrder 
   const group = new three.Group();
   const halfWidth = (piste.w || PISTE_WIDTH) / 2;
   const totalLength = piste.len;
+  const makeStrip = (rows, m, o, x) =>
+    stripMesh(points, totalLength, heightOffset, rows, m, o + drawOrder * 0.01, x);
   const addStrip = (rows, m, o, x) => {
-    const h = stripMesh(points, totalLength, heightOffset, rows, m, o + drawOrder * 0.01, x);
+    const h = makeStrip(rows, m, o, x);
     group.add(h);
     return h;
+  };
+  // Sneen toner ud i enderne og lægger sig ikke op på en gade
+  const snowMask = (x, z, q) => {
+    const fromEnd = Math.min(q.d, totalLength - q.d);
+    return clamp(fromEnd / 2.7) * (isPreview || fromEnd > 18 ? 1 : snowBesideStreets(x, z));
   };
   group.userData.spor = [];
   group.userData.kant = [];
@@ -474,6 +513,7 @@ function pisteMesh(piste, heightOffset = 0.2, isPreview, others = [], drawOrder 
     ],
     groomedMaterial,
     1,
+    { mask: snowMask },
   );
   if (isPreview) {
     const m = new three.MeshBasicMaterial({ toneMapped: false, vertexColors: true, ...overlayOptions(3) });
@@ -497,6 +537,7 @@ function pisteMesh(piste, heightOffset = 0.2, isPreview, others = [], drawOrder 
       ...overlayOptions(3),
     });
     addThawLayer(trackMaterial, snowLine, 'spor');
+    const trackStrips = [];
     for (let t = 0; t < 5; t++) {
       const A = halfWidth * (0.35 + hash(t, drawOrder, 1) * 0.45);
       const F = 0.17 + hash(t, drawOrder, 2) * 0.16;
@@ -511,8 +552,8 @@ function pisteMesh(piste, heightOffset = 0.2, isPreview, others = [], drawOrder 
             halfWidth - 0.7,
           ) + e;
         const trackOpacity = (q) => 0.3 + 0.2 * Math.sin(q.d * 0.21 + t * 2);
-        group.userData.spor.push(
-          addStrip(
+        trackStrips.push(
+          makeStrip(
             [(q) => [f(q) - 0.06, 0.05, trackOpacity(q)], (q) => [f(q) + 0.06, 0.05, trackOpacity(q)]],
             trackMaterial,
             2,
@@ -520,6 +561,8 @@ function pisteMesh(piste, heightOffset = 0.2, isPreview, others = [], drawOrder 
         );
       }
     }
+    group.userData.spor.push(mergeStrips(trackStrips));
+    group.add(group.userData.spor[0]);
   }
   const crossesItself = (x, z, d, m) => {
     for (let i = 0; i < points.length; i += 2) {
@@ -536,11 +579,17 @@ function pisteMesh(piste, heightOffset = 0.2, isPreview, others = [], drawOrder 
     color: DIFFICULTY_COLORS[difficulty],
     ...overlayOptions(4),
   });
+  // Den farvede kant toner ud, før løjpen når en samlingsplads
   const edgeMask = (x, z, q) =>
-    isInsideTrack(x, z, others, -0.2) || (q && crossesItself(x, z, q.d, 0.3)) ? 0 : 1;
+    isInsideTrack(x, z, others, -0.2) || (q && crossesItself(x, z, q.d, 0.3))
+      ? 0
+      : isPreview
+        ? 1
+        : smoothStep(0.4, 4, plazaField(x, z)) * (q ? clamp(Math.min(q.d, totalLength - q.d) / 6) : 1);
+  const edgeStrips = [];
   for (const e of [-1, 1]) {
-    group.userData.kant.push(
-      addStrip(
+    edgeStrips.push(
+      makeStrip(
         [
           [e * (halfWidth + 0.1) - 0.17, 0.3, 0.85],
           [e * (halfWidth + 0.1) + 0.17, 0.36, 0.85],
@@ -551,6 +600,8 @@ function pisteMesh(piste, heightOffset = 0.2, isPreview, others = [], drawOrder 
       ),
     );
   }
+  group.userData.kant.push(mergeStrips(edgeStrips));
+  group.add(group.userData.kant[0]);
   piste.kick = [];
   if (!isPreview && upgrades.puk) {
     addMogulMesh(piste, points, group);
@@ -574,7 +625,7 @@ function pisteMesh(piste, heightOffset = 0.2, isPreview, others = [], drawOrder 
       const besidePiste = (e, o) => {
         const x = q.x - q.tz * e * (halfWidth + o);
         const z = q.z + q.tx * e * (halfWidth + o);
-        return [x, heightAt(x, z), z, isInsideTrack(x, z, others, 0.3) || crossesItself(x, z, q.d, -0.2)];
+        return [x, heightAt(x, z), z, isInsideTrack(x, z, others, 0.3) || crossesItself(x, z, q.d, -0.2) || plazaField(x, z) < 1.2];
       };
       if (q.d >= nextMarker) {
         nextMarker += 8;

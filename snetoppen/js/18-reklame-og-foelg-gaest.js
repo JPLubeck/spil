@@ -392,7 +392,7 @@ const followStatusText = (target) =>
   target.mask
     ? target.p
       ? `Præparerer ${target.p.name}, ${formatNumber(Math.min(99, (state.prepF?.[target.p.name] || 0) * 100))} %`
-      : 'Holder pause'
+      : groomerRestText(target)
     : {
         queue: `Står i kø til ${target.lift?.name}-liften`,
         board: `Stiger på ${target.lift?.name}-liften`,

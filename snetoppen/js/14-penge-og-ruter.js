@@ -73,6 +73,7 @@ function newGameState(id) {
     total: 0,
     bad: 0,
     tipOff: false,
+    garager: 1,
     acc: { n: [0, 0, 0], w: 0, c: 0 },
     saved: 0,
   };
@@ -122,6 +123,7 @@ function clearTrees() {
     let visible =
       !isInsideTrack(item.x, item.z, pisteAreas, 2.6) &&
       !isInsideTrack(item.x, item.z, roads, 2.2) &&
+      plazaField(item.x, item.z) > 2 &&
       !(state.tog && item.z > 157 && item.z < 178);
     if (visible) {
       for (const b of state.b) {

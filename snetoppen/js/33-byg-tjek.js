@@ -94,6 +94,8 @@ function checkBuild() {
       draft.err = 'P-pladsen skal ligge tæt på landevejen';
     } else if (draft.t === 'parkering' && highest - lowest > 1.9) {
       draft.err = 'Her er for skråt til en p-plads';
+    } else if (draft.t === 'garage' && highest - lowest >= MAX_GARAGE_SLOPE) {
+      draft.err = 'Her er for skråt til en garage';
     } else if (state.tog && z > 160 - buildingInfo.r * 0.8) {
       draft.err = 'Her kører skitoget';
     } else if (draft.t === 'sø' && highest - lowest > 2.3) {
@@ -124,6 +126,7 @@ function checkBuild() {
           'Her er for stejlt',
           'Søen skal ligge på et fladere sted',
           'Her er for skråt til en p-plads',
+          'Her er for skråt til en garage',
         ].includes(draft.err) &&
         !hopScale
       ) {
@@ -216,12 +219,13 @@ function checkBuild() {
       draft.hint = `${formatNumber(draft.sm.len * 10)} m. Træk i den røde prik for at fortsætte`;
       const s = draft.sm.s;
       if (draft.edit) {
-        draft.cost = Math.max(0, Math.round(((draft.sm.len - draft.edit.len) * pathInfo.per) / 100) * 100);
+        draft.cost = Math.max(0, Math.round(((draft.sm.len - samplePiste(draft.edit.pts).len) * pathInfo.per) / 100) * 100);
         draft.txt = 'Ret ' + pathInfo.name.toLowerCase();
         draft.hint = draft.hel
           ? 'Træk i en prik for at flytte det hele'
           : 'Træk i prikkerne. Tryk på stien for at få en ny prik';
       }
+      draft.hint = pathJoinHint(draft) || draft.hint;
       draft.err = pathErrors(draft.sm, draft.t).find((e) => !draft.før?.includes(e)) || '';
     }
   } else {

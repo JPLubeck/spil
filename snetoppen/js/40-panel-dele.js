@@ -38,7 +38,7 @@ function thumbs() {
   };
   for (const k in MODELS) {
     if (k !== 'kanon') {
-      takePicture(k, makeModel(k));
+      takePicture(k, makeModel(k, modelMaterial, windowMaterial, k === 'garage' ? { vis: 1 } : {}));
     }
   }
   takePicture('tog', new three.Mesh(makeTrainCarGeometry(0), modelMaterial));

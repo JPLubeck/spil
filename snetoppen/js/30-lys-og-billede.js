@@ -697,7 +697,7 @@ function draw(dt) {
   busMesh.position.set(bus.x, 0.1, 98.3);
   n = playing ? drawGroomers() : 0;
   for (const p of state.pistes) {
-    if (p.lav && n < 12 && h > 6 && h < 22 && state.staff.prep + state.staff.lav > 0) {
+    if (p.lav && n < MAX_GROOMERS && h > 6 && h < 22 && groomingDrivers() + state.staff.lav > 0) {
       const L = 9;
       const u = (animationTime * 3) % (2 * L);
       const s = u < L ? 1 : -1;

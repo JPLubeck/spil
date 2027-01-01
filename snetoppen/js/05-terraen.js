@@ -46,7 +46,7 @@ const treeGeometries = [0, 1, 2].map((v) =>
 
 // En ujævn klippe med sne på toppen.
 const rockGeometry = buildGeometry((builder) => {
-  const geometry = new three.IcosahedronGeometry(1, 2);
+  const geometry = new three.IcosahedronGeometry(1, 1);
   const positions = geometry.attributes.position;
   const points = [];
   for (let i = 0; i < positions.count; i++) {
@@ -58,9 +58,9 @@ const rockGeometry = buildGeometry((builder) => {
     const [a, c, d] = [points[i], points[i + 1], points[i + 2]];
     const n = c.clone().sub(a).cross(d.clone().sub(a)).normalize();
     const color =
-      n.y > 0.8
-        ? new three.Color(0xe3edf7).multiplyScalar(0.86 + hash(i, 3, 1) * 0.14)
-        : new three.Color(0x6f747c).multiplyScalar(0.75 + hash(i, 1, 1) * 0.5);
+      n.y > 0.55
+        ? new three.Color(0xf4f8fc).multiplyScalar(0.92 + hash(i, 3, 1) * 0.08)
+        : new three.Color(0x6a6762).multiplyScalar(0.7 + hash(i, 1, 1) * 0.45);
     builder.tri(a, c, d, color, color, color);
   }
 });
@@ -102,29 +102,80 @@ function makeNormalMap(size, heightFunction, strength) {
 }
 
 // Bølger, der passer sammen i kanterne, så mønstret kan gentages.
-const tilingNoise = (u, v, n, s) => {
+const tilingNoise = (u, v, n, s, m = n) => {
   const x = u * n;
-  const y = v * n;
+  const y = v * m;
   const i = Math.floor(x);
   const j = Math.floor(y);
   let a = x - i;
   let b = y - j;
   a = a * a * (3 - 2 * a);
   b = b * b * (3 - 2 * b);
-  const q = (p, r) => hash((p + n) % n, (r + n) % n, s);
+  const q = (p, r) => hash((p + n * 9) % n, (r + m * 9) % m, s);
   return lerp(lerp(q(i, j), q(i + 1, j), a), lerp(q(i, j + 1), q(i + 1, j + 1), a), b);
 };
 
-// Ujævnheder i den løse sne.
+// Ujævnheder i den løse sne: bløde driver, som vinden har trukket ud i én retning.
 const snowNormalMap = makeNormalMap(
   256,
-  (u, v) =>
-    tilingNoise(u, v, 5, 1) * 1 +
-    tilingNoise(u, v, 13, 2) * 0.45 +
-    tilingNoise(u, v, 37, 3) * 0.18 +
-    tilingNoise(u, v, 90, 4) * 0.07,
-  9,
+  (u, v) => {
+    const bend = (tilingNoise(u, v, 4, 6) - 0.5) * 0.16;
+    const drift = tilingNoise(u, v + bend, 4, 1, 9) + tilingNoise(u, v + bend, 9, 2, 22) * 0.42;
+    return drift * 0.9 + tilingNoise(u, v, 30, 3, 46) * 0.13 + tilingNoise(u, v, 90, 4) * 0.05;
+  },
+  7,
 );
+
+// Naturens mønster til grafikkortet: rød = store pletter, grøn = revner og lag i klippen, blå = små pletter.
+const NATURE_MAP = { value: null };
+
+{
+  const size = 256;
+  const pixels = new Uint8Array(size * size * 4);
+  const layered = (u, v, n, s) =>
+    tilingNoise(u, v, n, s) * 0.5 +
+    tilingNoise(u, v, n * 2, s + 1) * 0.28 +
+    tilingNoise(u, v, n * 4, s + 2) * 0.22;
+  for (let j = 0, k = 0; j < size; j++) {
+    for (let i = 0; i < size; i++, k += 4) {
+      const u = i / size;
+      const v = j / size;
+      const big = layered(u, v, 5, 31);
+      const ridge = (n, s, m) => 1 - Math.abs(tilingNoise(u, v, n, s, m) * 2 - 1);
+      const layers = ridge(5, 41, 14) * 0.5 + ridge(11, 43, 20) * 0.3 + ridge(34, 47, 52) * 0.2;
+      pixels[k] = 255 * clamp(big * 1.6 - 0.3);
+      pixels[k + 1] = 255 * clamp(layers * 1.5 - 0.42);
+      pixels[k + 2] = 255 * clamp(layered(u, v, 22, 53) * 1.6 - 0.3);
+      pixels[k + 3] = 255;
+    }
+  }
+  const t = new three.DataTexture(pixels, size, size, three.RGBAFormat);
+  t.wrapS = t.wrapT = three.RepeatWrapping;
+  t.magFilter = three.LinearFilter;
+  t.minFilter = three.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = 4;
+  t.needsUpdate = true;
+  NATURE_MAP.value = t;
+}
+
+// Maler klippevægge med sne på hylderne, hvor bjerget er stejlt, og bløde farveskift i sneen.
+const addRockAndSnowTint = (shader, fragmentCode) => {
+  shader.uniforms.uNa = NATURE_MAP;
+  return fragmentCode
+    .replace('varying vec3 vWp;', 'varying vec3 vWp;uniform sampler2D uNa;float kl=0.;')
+    .replace(
+      '#include <emissivemap_fragment>',
+      '{float ny=dot(normalize(vNormal),(viewMatrix*vec4(0.,1.,0.,0.)).xyz);' +
+        'vec3 n1=texture2D(uNa,vWp.xz*.0171).rgb;' +
+        'diffuseColor.rgb*=mix(vec3(.90,.945,1.),vec3(1.03,1.015,.985),n1.r);' +
+        'vec2 q=vec2((vWp.x+vWp.z)*.032,vWp.y*.058),qx=dFdx(q),qy=dFdy(q);if(ny<.90){' +
+        'vec3 n2=textureGrad(uNa,q,qx,qy).rgb,n3=textureGrad(uNa,q*3.3+.37,qx*3.3,qy*3.3).rgb;' +
+        'float e=.655-ny+(n1.r-.5)*.16+(n2.g-.5)*.30+(n3.b-.5)*.10;kl=smoothstep(0.,.05,e);' +
+        'vec3 st=mix(vec3(.045,.052,.068),vec3(.235,.235,.25),n2.g*.6+n3.g*.5)*mix(.65,1.25,n3.b);' +
+        'diffuseColor.rgb=mix(diffuseColor.rgb,st,kl*.94);}}\n#include <emissivemap_fragment>',
+    );
+};
 
 // Pistemaskinens riller i løjpen.
 const groomedNormalMap = makeNormalMap(
@@ -213,7 +264,7 @@ const addThawLayer = (material, snowLine, kind) => {
         '#include <color_fragment>',
         '#include <color_fragment>\n' +
           'if(uS>-14.){float w=min(vColor.r,min(vColor.g,vColor.b));' +
-          'float k=smoothstep(.28,.5,w)*(1.-smoothstep(uS-2.,uS+9.,vWp.y-4.+(tn(vWp.xz*.3)-.5)*8.));' +
+          'float k=smoothstep(.035,.11,w)*(1.-smoothstep(uS-2.,uS+9.,vWp.y-4.+(tn(vWp.xz*.3)-.5)*8.));' +
           'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.2,.085),k);}',
       );
     } else if (kind !== 'sti') {
@@ -233,7 +284,8 @@ const addThawLayer = (material, snowLine, kind) => {
       );
     }
     if (kind === 'jord') {
-      fragmentCode = fragmentCode.replace('*f*.4*', '*f*.4*(1.-bar)*');
+      fragmentCode = fragmentCode.replace('*f*.4*', '*f*.4*(1.-bar)*(1.-kl)*');
+      fragmentCode = addRockAndSnowTint(shader, fragmentCode);
     }
     if (kind === 'tag') {
       fragmentCode = fragmentCode
@@ -298,8 +350,8 @@ const addThawLayer = (material, snowLine, kind) => {
     fragmentCode = addLightMap(shader, fragmentCode, kind !== 'tag' && kind !== 'træ');
     if (kind === 'jord') {
       fragmentCode = fragmentCode.replace(
-        '*f*.4*(1.-bar)*',
-        '*f*.4*(1.-bar)*min(1.,reflectedLight.directDiffuse.g*1.4)*',
+        '*f*.4*(1.-bar)*(1.-kl)*',
+        '*f*.4*(1.-bar)*(1.-kl)*min(1.,reflectedLight.directDiffuse.g*1.4)*',
       );
     }
     shader.fragmentShader = fragmentCode;
@@ -349,7 +401,7 @@ const snowMaterial = addThawLayer(
       new three.MeshLambertMaterial({
         vertexColors: true,
         normalMap: snowNormalMap,
-        normalScale: new three.Vector2(0.55, 0.55),
+        normalScale: new three.Vector2(0.5, 0.5),
       }),
     ),
   ),
@@ -567,10 +619,7 @@ function buildWorld(id, areas = []) {
       p.set([x, heights[k], z], k * 3);
       vertexColor
         .copy(lightSnow)
-        .lerp(shadedSnow, clamp((s - 0.1) * 0.75 + (layeredNoise(x / 9, z / 9, 7) - 0.5) * 0.7));
-      if (s > 1.02) {
-        vertexColor.lerp(rockColor, clamp((s - 1.02) * 2.6) * (0.6 + 0.4 * hash(i, j, 1)));
-      }
+        .lerp(shadedSnow, clamp((s - 0.1) * 0.6 + (layeredNoise(x / 16, z / 16, 7) - 0.5) * 0.3));
       {
         const heightNear = (a, b) =>
           heights[clamp(j + b, 0, cellsZ) * (cellsX + 1) + clamp(i + a, 0, cellsX)];
@@ -770,7 +819,7 @@ function buildWorld(id, areas = []) {
               );
         p.push(x, y, z);
         const s = clamp((ridge - 0.55) * 1.4) * (id === 'arlberg' ? 0.55 : 0.12) * clamp(q / 80);
-        vertexColor.copy(lightSnow).lerp(shadedSnow, 0.4).lerp(rockColor, s);
+        vertexColor.copy(lightSnow).lerp(shadedSnow, 0.3).lerp(rockColor, s * 0.5);
         mountainColors.push(vertexColor.r, vertexColor.g, vertexColor.b);
         uv.push(x / 15, z / 15);
         if (i < n && j < n) {

@@ -18,7 +18,7 @@ const modelMaterial = new three.MeshLambertMaterial({ vertexColors: true });
 const frozenMaterial = new three.MeshLambertMaterial({ vertexColors: true });
 
 // Overflade til træer. Sneen på grenene kan smelte.
-const treeMaterial = new three.MeshLambertMaterial({ vertexColors: true });
+const treeMaterial = new three.MeshLambertMaterial({ vertexColors: true, shadowSide: three.DoubleSide });
 
 // Vinduer: spejler himlen om dagen og viser lys og gardiner om natten.
 const windowMaterial = withoutToneMapping(new three.MeshBasicMaterial({ color: 0x6d8ca5 }));

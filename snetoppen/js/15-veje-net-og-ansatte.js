@@ -43,6 +43,7 @@ function addPath(o) {
 
 // Tegner vejene om og binder dem sammen, så gæsterne kan finde vej.
 function rebuildStreets() {
+  roundStreetCorners();
   const roads = streets();
   const k = state.id + roads.map((p) => p.t + p.len.toFixed(1) + p.s[0].x + p.s[0].z).join();
   if (k === drawnStreetsKey) {
@@ -256,9 +257,15 @@ function linkPistes() {
         piste.diff +
         JSON.stringify(piste.up),
     )
+    .concat(
+      state.lifts.map((lift) => lift.type + lift.a + lift.b),
+      state.paths.map((path) => path.t + path.pts),
+      lastPadKey,
+    )
     .join();
   if (stateKey !== drawnPistesKey) {
     drawnPistesKey = stateKey;
+    findSnowPlazas();
     state.pistes.forEach((piste, i) => {
       removeFromScene(piste.mesh);
       piste.mesh = pisteMesh(
@@ -271,6 +278,7 @@ function linkPistes() {
       scene.add(piste.mesh);
       tintPiste(piste);
     });
+    drawSnowPlazas();
   }
 }
 
@@ -354,6 +362,7 @@ function refreshNetwork() {
     lift.pud = null;
   }
   debrisDirty = true;
+  roundStreetCorners();
   linkPistes();
   {
     const k = drawnPistesKey + lastPadKey + state.slot;
@@ -389,7 +398,11 @@ function staffNeeded() {
     serv: 0,
   };
   state.lifts.forEach((lift) => (needed.lift += LIFT_TYPES[lift.type].op));
-  needed.prep = Math.ceil(state.pistes.reduce((a, piste) => a + piste.len, 0) / 150);
+  // Om vinteren er der kun brug for så mange førere, som der er pistemaskiner til
+  needed.prep = Math.min(
+    Math.ceil(state.pistes.reduce((a, piste) => a + piste.len, 0) / 150),
+    isSummerNow() ? Infinity : ownedGroomers() * DRIVERS_PER_GROOMER,
+  );
   needed.tek = Math.ceil(state.lifts.length / 2);
   if (isSummerNow()) {
     needed.lav = needed.pat = needed.ryd = 0;

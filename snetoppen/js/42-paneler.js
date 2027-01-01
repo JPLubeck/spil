@@ -241,14 +241,18 @@ const SHEETS = {
       ];
     }
     const L = groomingQueue();
-    const groomerCount = state.staff.prep;
+    const groomerCount = groomingDrivers();
     const chosenFirst = state.prep || [];
     const nightCapacity = groomingRate() * 14;
     let lengthSoFar = 0;
     const isNight = isGroomingTime();
     return [
       'Nattens løjper',
-      !groomerCount
+      !ownedGroomers()
+        ? '<p class="low">Du har ingen pistemaskiner, så løjperne bliver slidte. ' +
+          'Byg en garage. Den første maskine følger med.</p>' +
+          `<div class="rks">${buildRowFor('b:garage')}</div>`
+        : !groomerCount
         ? '<p class="low">Du har ingen pistemaskineførere. Ansæt dem først under Ansatte.</p>'
         : '<p>Tryk på de løjper, der skal køres først i nat. ' +
           'Resten tager maskinerne efter, hvor slidte de er. ' +
@@ -268,7 +272,7 @@ const SHEETS = {
                 ),
               ) +
               ' %',
-            `af løjperne på en nat. ${groomerCount} af ${staffNeeded().prep} førere er ansat`,
+            `af løjperne på en nat. Du har ${ownedGroomers()} ${ownedGroomers() > 1 ? 'pistemaskiner' : 'pistemaskine'} og ${state.staff.prep} af ${staffNeeded().prep} førere`,
           ) +
           (groomers.some((k) => k.p)
             ? '<div class="act"><button' +
@@ -1708,6 +1712,7 @@ const SHEETS = {
                 )
               : `<p>${t.i}</p>`) +
           (o.t === 'parkering' ? parkingInfo(o) : '') +
+          (o.t === 'garage' ? garageInfo(o) : '') +
           (o.t === 'skole'
             ? infoLine(
                 'Hold ude lige nu',

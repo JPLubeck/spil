@@ -202,13 +202,14 @@ function buildSuggestions() {
   const buildForTip = {
     0: 'lift:chair',
     1: 'piste:piste',
-    2: 'b:hotel',
-    3: 'b:restaurant',
-    4: 'b:redning',
-    5: 'b:bar',
-    6: 'piste:piste',
-    8: 'vej:gade',
-    10: 'lift:gondola',
+    2: 'b:garage',
+    3: 'b:hotel',
+    4: 'b:restaurant',
+    5: 'b:redning',
+    6: 'b:bar',
+    7: 'piste:piste',
+    9: 'vej:gade',
+    11: 'lift:gondola',
   };
   if (buildForTip[t]) {
     addSuggestion(buildForTip[t], 'Næste skridt: ' + TIPS[t][0]);
@@ -274,6 +275,8 @@ function buildSheet() {
     html =
       heading('Til gæsterne') +
       buildRows(['b:toilet', 'b:leje', 'b:skole', 'b:butik']) +
+      heading('Løjperne') +
+      buildRows(['b:garage']) +
       heading('Sikkerhed') +
       buildRows(['b:redning', 'b:hospital']) +
       heading('Trafik') +

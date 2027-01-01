@@ -489,6 +489,35 @@ const MODELS = {
       builder.cyl(0.13, 0.13, 0.12, s * 0.8, 1.5, 1.5, s < 0 ? 0x1c6fd0 : 0xd3222c, 8, 0, Math.PI / 2);
     }
   },
+  garage(builder, windows) {
+    const wall = 0xb9c0c5;
+    const frame = 0xd3222c;
+    // Gulvet går dybt ned, så hallen også står fast på en skråning
+    builder.box(16.6, 4.3, 14.6, 0, -4, 0.4, 0x8a939b);
+    builder.box(16, 5, 0.3, 0, 0.3, -6.9, wall);
+    for (const s of [-1, 1]) {
+      builder.box(0.3, 5, 13.8, s * 7.9, 0.3, 0, wall);
+      windows.box(0.1, 1, 9, s * 8.07, 3.2, 0, SNOW);
+    }
+    for (const x of [-7.75, -2.5, 2.5, 7.75]) {
+      builder.box(0.5, 4.2, 0.5, x, 0.3, 6.75, frame);
+    }
+    builder.box(16.2, 1, 0.5, 0, 4.4, 6.75, frame);
+    builder.box(16.6, 0.35, 14.6, 0, 5.3, 0, 0x4d555e);
+    builder.rb(16.9, 0.6, 14.9, 0, 5.6, 0, SNOW, 0.25);
+    // Ovenlys og udluftning på taget
+    for (const x of [-5, 0, 5]) {
+      builder.box(2.2, 0.5, 8, x, 5.95, -0.4, 0x4d555e);
+      windows.box(1.8, 0.1, 7.6, x, 6.42, -0.4, SNOW);
+    }
+    builder.cyl(0.4, 0.4, 1, 2.5, 6, -5, 0x8d979e, 10);
+    builder.cyl(0.6, 0.6, 0.18, 2.5, 7, -5, 0x4d555e, 10);
+    addSignBoard(builder, 0, 4.45, 7.1, 0x23272d, 7);
+    if (buildingUpgrades.vis) {
+      addGroomerShape(builder, -5, 0.3, 3.3);
+      addGroomerShape(builder, 0, 0.3, 3.3);
+    }
+  },
   redning(builder, windows) {
     chalet(builder, windows, { w: 6, d: 5.5, f: 1, col: 0xf4f5f5, rf: 0xb3202a });
     builder.box(1.6, 0.5, 0.15, 1.9, 2.8, 2.85, 0xd3222c);
@@ -736,7 +765,190 @@ function helipadMesh(legDepth, bridgeRise) {
   return group;
 }
 
-// Bygger en snescooter.
+// Laver en figur ud fra dens omrids set fra siden. Hvert punkt er [frem, op], og width er bredden.
+function sideProfile(points, width) {
+  const shape = new three.Shape(points.map(([frem, op]) => new three.Vector2(frem, op)));
+  const geometry = new three.ExtrudeGeometry(shape, { depth: width, bevelEnabled: false });
+  geometry.translate(0, 0, -width / 2);
+  geometry.rotateY(-Math.PI / 2);
+  return geometry;
+}
+
+// Pistemaskinens bælter med hjul og tværribber.
+function addGroomerTracks(b, x, y, z) {
+  const rubber = 0x1e2226;
+  const outline = [
+    [-1.55, 0],
+    [1.45, 0],
+    [2.05, 0.35],
+    [2.1, 0.75],
+    [1.75, 1.05],
+    [-1.75, 1.05],
+    [-2.15, 0.75],
+    [-2.1, 0.35],
+  ];
+  for (const s of [-1, 1]) {
+    const center = x + s * 1.5;
+    b.at(sideProfile(outline, 1), rubber, center, y, z);
+    for (let i = 0; i < 5; i++) {
+      const big = i === 0 || i === 4;
+      const wheelY = y + (big ? 0.62 : 0.4);
+      b.cyl(big ? 0.34 : 0.3, big ? 0.34 : 0.3, 0.06, center + s * 0.5, wheelY, z - 1.6 + i * 0.8, 0x8d979e, 10, Math.PI / 2);
+      b.cyl(0.12, 0.12, 0.1, center + s * 0.52, wheelY, z - 1.6 + i * 0.8, 0xd3222c, 6, Math.PI / 2);
+    }
+    for (let i = 0; i < 9; i++) {
+      b.box(1.06, 0.07, 0.09, center, y + 1.04, z - 1.64 + i * 0.41, 0x59636b);
+    }
+    for (const [frem, op, turn] of [
+      [2.1, 0.55, 0],
+      [1.8, 0.14, 0.85],
+      [-2.16, 0.55, 0],
+      [-1.86, 0.14, -0.85],
+    ]) {
+      b.box(1.06, 0.08, 0.09, center, y + op, z + frem, 0x59636b, 0, 0, turn);
+    }
+  }
+}
+
+// Pistemaskinens førerhus med skrå rude, rød ramme, lygter og spejle.
+function addGroomerCab(b, x, y, z, red) {
+  const glass = 0x1b3346;
+  b.at(
+    sideProfile(
+      [
+        [0.05, 1.5],
+        [1.85, 1.5],
+        [1.95, 1.75],
+        [1.3, 2.95],
+        [0.15, 2.95],
+      ],
+      1.96,
+    ),
+    glass,
+    x,
+    y,
+    z,
+  );
+  // Lyst genskin i forruden
+  b.box(0.5, 1.05, 0.03, x - 0.45, y + 1.83, z + 1.66, 0x6f9ab4, 0, 0, -0.5);
+  for (const s of [-1, 1]) {
+    b.beam(vector3(x + s * 0.98, y + 1.62, z + 1.97), vector3(x + s * 0.98, y + 2.96, z + 1.3), 0.06, red);
+    b.beam(vector3(x + s * 1, y + 1.5, z + 0.62), vector3(x + s * 1, y + 2.95, z + 0.62), 0.05, red);
+    b.box(0.1, 1.5, 0.2, x + s * 0.96, y + 1.48, z + 0.1, red);
+    b.beam(vector3(x + s * 1, y + 2.5, z + 1.45), vector3(x + s * 1.42, y + 2.55, z + 1.6), 0.03, 0x2b3136);
+    b.box(0.26, 0.42, 0.07, x + s * 1.46, y + 2.28, z + 1.62, 0x2b3136);
+  }
+  b.rb(2.24, 0.2, 1.5, x, y + 2.93, z + 0.7, red, 0.08);
+  b.box(1.9, 0.14, 0.14, x, y + 3.13, z + 1.28, 0x2b3136);
+  for (const i of [-1.5, -0.5, 0.5, 1.5]) {
+    b.box(0.3, 0.2, 0.14, x + i * 0.48, y + 3.12, z + 1.38, 0xfff3cf);
+  }
+  b.cyl(0.13, 0.13, 0.24, x + 0.7, y + 3.13, z + 0.2, 0xf0a61d, 8);
+}
+
+// Pistemaskinens skovl foran. Den er buet og har en vinge i hver side.
+function addGroomerBlade(b, x, y, z) {
+  const yellow = 0xf0b323;
+  const curve = [
+    [0.12, 0],
+    [-0.1, 0.32],
+    [-0.12, 0.72],
+    [0.1, 1.12],
+    [0.2, 1.08],
+    [0.02, 0.7],
+    [0.04, 0.34],
+    [0.24, 0.02],
+  ];
+  b.at(sideProfile(curve, 3.2), yellow, x, y + 0.08, z + 2.72);
+  b.box(3.2, 0.1, 0.1, x, y + 0.04, z + 2.9, 0x59636b);
+  for (const s of [-1, 1]) {
+    b.at(sideProfile(curve, 0.8), yellow, x + s * 1.93, y + 0.08, z + 2.84, -s * 0.38);
+    b.beam(vector3(x + s * 0.7, y + 0.6, z + 1.5), vector3(x + s * 0.7, y + 0.5, z + 2.65), 0.11, 0x39424a);
+  }
+  b.beam(vector3(x, y + 1.15, z + 1.7), vector3(x, y + 0.85, z + 2.65), 0.07, 0xc9d1d6);
+}
+
+// Pistemaskinens fræser bagpå, som laver rillerne i sneen.
+function addGroomerTiller(b, x, y, z) {
+  for (const s of [-1, 1]) {
+    b.beam(vector3(x + s * 0.6, y + 0.85, z - 1.7), vector3(x + s * 0.6, y + 0.6, z - 2.5), 0.09, 0x39424a);
+    b.box(0.1, 0.55, 0.95, x + s * 2.2, y + 0.1, z - 2.7, 0xd3222c);
+  }
+  b.at(
+    sideProfile(
+      [
+        [0.4, 0.25],
+        [0.3, 0.62],
+        [-0.2, 0.68],
+        [-0.55, 0.3],
+      ],
+      4.3,
+    ),
+    0x39424a,
+    x,
+    y,
+    z - 2.65,
+  );
+  b.cyl(0.2, 0.2, 4.2, x, y + 0.22 - 2.1, z - 2.6, 0x8d979e, 8, Math.PI / 2);
+  b.box(4.3, 0.06, 0.55, x, y + 0.08, z - 3.25, 0x1e2226, 0, 0, -0.25);
+}
+
+// Bygger en pistemaskine. Den bruges både i garagen, på løjperne og på billedet i Byg-menuen.
+function addGroomerShape(b, x, y, z) {
+  const red = 0xd3222c;
+  addGroomerTracks(b, x, y, z);
+  b.box(2, 0.6, 3.5, x, y + 0.5, z, 0x2b3136);
+  // Forpart og motorrum med hvid stribe
+  b.at(
+    sideProfile(
+      [
+        [-1.95, 1.05],
+        [1.95, 1.05],
+        [2.05, 1.25],
+        [1.85, 1.55],
+        [0, 1.55],
+        [-0.1, 2],
+        [-1.7, 1.85],
+        [-1.95, 1.6],
+      ],
+      2.1,
+    ),
+    red,
+    x,
+    y,
+    z,
+  );
+  for (const s of [-1, 1]) {
+    b.box(0.03, 0.12, 3.5, x + s * 1.06, y + 1.28, z, SNOW);
+    b.box(0.9, 0.08, 3.7, x + s * 1.48, y + 1.12, z, red);
+    for (let i = 0; i < 4; i++) {
+      b.box(0.04, 0.24, 0.16, x + s * 1.06, y + 1.5, z - 1.5 + i * 0.3, 0x2b3136);
+    }
+    b.box(0.34, 0.2, 0.08, x + s * 0.72, y + 1.2, z + 2.02, 0xfff3cf);
+    b.box(0.2, 0.16, 0.06, x + s * 0.8, y + 1.4, z - 1.96, 0xff3b30);
+    b.beam(vector3(x + s * 0.95, y + 1.9, z - 1.6), vector3(x + s * 0.95, y + 2.35, z - 1.6), 0.03, 0xc9d1d6);
+  }
+  b.beam(vector3(x - 0.95, y + 2.35, z - 1.6), vector3(x + 0.95, y + 2.35, z - 1.6), 0.03, 0xc9d1d6);
+  b.cyl(0.09, 0.09, 0.95, x - 0.75, y + 1.9, z - 0.35, 0xc9d1d6, 8);
+  b.cyl(0.11, 0.11, 0.12, x - 0.75, y + 2.83, z - 0.35, 0x2b3136, 8);
+  addGroomerCab(b, x, y, z, red);
+  addGroomerBlade(b, x, y, z);
+  addGroomerTiller(b, x, y, z);
+}
+
+// Pistemaskinens lygter, som lyser op i mørke.
+function addGroomerLamps(b) {
+  for (const i of [-1.5, -0.5, 0.5, 1.5]) {
+    b.box(0.32, 0.22, 0.16, i * 0.48, 3.11, 1.39, 0xfff3cf);
+  }
+  for (const s of [-1, 1]) {
+    b.box(0.36, 0.22, 0.1, s * 0.72, 1.19, 2.03, 0xfff3cf);
+    b.box(0.22, 0.18, 0.08, s * 0.8, 1.39, -1.97, 0xff3b30);
+  }
+  b.cyl(0.15, 0.15, 0.27, 0.7, 3.12, 0.2, 0xffb02e, 8);
+}
+
+// Sætter en snescooter ved en bygning.
 function addSnowmobile(b, x, y, z, col) {
   b.box(0.9, 0.6, 2.2, x, y + 0.35, z, col);
   b.box(0.75, 0.35, 1.1, x, y + 0.95, z - 0.4, 0x222222);
@@ -748,13 +960,13 @@ function addSnowmobile(b, x, y, z, col) {
 }
 
 // Grantræets mørkeste grønne, på undersiden.
-const PINE_DARK = new three.Color(0x0f3d2a);
+const PINE_DARK = new three.Color(0x0d3526);
 
 // Grantræets lyseste grønne, ude på spidserne.
-const PINE_LIGHT = new three.Color(0x2f8a55);
+const PINE_LIGHT = new three.Color(0x2f8257);
 
 // Grantræets mellemgrønne.
-const PINE_MEDIUM = new three.Color(0x1c6641);
+const PINE_MEDIUM = new three.Color(0x1b5f42);
 
 // Hvid sne øverst på grenene.
 const SNOW_LIT = new three.Color(0xffffff);
@@ -764,86 +976,117 @@ const SNOW_SHADED = new three.Color(0xcfe0f3);
 
 // Bygger et grantræ i seks lag med sne på grenene.
 function addTree(builder, x, z, size = 1, variant = 0, snowCover = 0.62) {
-  builder.cyl(0.2 * size, 0.34 * size, 1.4 * size, x, 0, z, 0x6b4327, 6);
-  const layerCount = 6;
+  builder.cyl(0.16 * size, 0.3 * size, 1.5 * size, x, 0, z, 0x4f382a, 5);
+  const firstNormal = builder.n.length;
+  const layerCount = 7;
+  const color = new three.Color();
+  const greenAt = (layerShare, light) => PINE_DARK.clone().lerp(PINE_LIGHT, clamp(light * (0.55 + layerShare * 0.5)));
   for (let i = 0; i < layerCount; i++) {
     const layerShare = i / (layerCount - 1);
     const layerRadius =
-      lerp(2.25, 0.62, Math.pow(layerShare, 0.85)) * size * (1 + (hash(i, variant, 3) - 0.5) * 0.16);
-    const y = (0.85 + i * 0.98) * size;
-    const layerHeight = lerp(1.9, 1.75, layerShare) * size;
-    const tipCount = i < 3 ? 9 : 7;
-    const treetop = vector3(x, y + layerHeight, z);
-    const underside = vector3(x, y + layerHeight * 0.28, z);
-    const edgePoints = [];
-    const snowPoints = [];
+      lerp(2.2, 0.5, Math.pow(layerShare, 0.9)) * size * (1 + (hash(i, variant, 3) - 0.5) * 0.22);
+    const y = (0.75 + i * 0.93) * size;
+    const layerHeight = lerp(1.75, 1.45, layerShare) * size;
+    const tipCount = i < 4 ? 7 : 5;
+    const isTop = i === layerCount - 1;
+    const inner = [];
+    const outer = [];
+    const innerColors = [];
+    const outerColors = [];
     for (let k = 0; k < tipCount * 2; k++) {
-      const angle = ((k + hash(i, variant, 7) * 2 + hash(k, i, variant) * 0.35) * Math.PI) / tipCount;
+      const angle = ((k + hash(i, variant, 7) * 2 + (hash(k, i, variant) - 0.5) * 0.5) * Math.PI) / tipCount;
       const isTip = k % 2 === 0;
-      const q = layerRadius * (isTip ? 1 : 0.66) * (1 + (hash(k, i + 4, variant) - 0.5) * 0.2);
-      const droop = (isTip ? -0.3 : 0.12) * size * (1 - layerShare * 0.4);
-      edgePoints.push(vector3(x + Math.cos(angle) * q, y + droop, z + Math.sin(angle) * q));
-      const snowRadius = q * snowCover * (isTip ? 1 : 0.78) * (0.85 + hash(k, i, variant + 2) * 0.3);
-      snowPoints.push(
+      const radius = layerRadius * (isTip ? 1 : 0.62) * (1 + (hash(k, i + 4, variant) - 0.5) * 0.26);
+      const droop = (isTip ? -0.34 : 0.14) * size * (1 - layerShare * 0.5);
+      outer.push(vector3(x + Math.cos(angle) * radius, y + droop, z + Math.sin(angle) * radius));
+      // Den inderste del gemmer sig under næste lag, så den bygges ikke
+      const innerRadius = isTop ? 0 : layerRadius * 0.34;
+      inner.push(
         vector3(
-          x + Math.cos(angle) * snowRadius,
-          y + layerHeight - (layerHeight - droop) * (snowRadius / q) + 0.09 * size,
-          z + Math.sin(angle) * snowRadius,
+          x + Math.cos(angle) * innerRadius,
+          y + layerHeight * (isTop ? 1.25 : 0.62),
+          z + Math.sin(angle) * innerRadius,
         ),
       );
+      // Sneen ligger yderst på grenene og mest på den ene side af træet
+      const snow =
+        clamp(snowCover * 1.3 - 0.45 + Math.cos(angle - 0.9) * 0.25 + (hash(k, i, variant + 2) - 0.5) * 1.1) *
+        (isTip ? 1 : 0.15);
+      // Enten tydelig sne eller grønne nåle, så træet ikke bliver gråt
+      outerColors.push(
+        greenAt(layerShare, isTip ? 0.95 : 0.35).lerp(SNOW_LIT, snow > 0.5 ? 0.6 + snow * 0.35 : snow * 0.25),
+      );
+      innerColors.push(
+        isTop ? color.copy(SNOW_SHADED).clone() : greenAt(layerShare, 0.3).lerp(SNOW_SHADED, snowCover * 0.06),
+      );
     }
+    const underside = vector3(x, y + layerHeight * 0.3, z);
     for (let k = 0; k < tipCount * 2; k++) {
-      const p = edgePoints[k];
-      const q = edgePoints[(k + 1) % (tipCount * 2)];
-      const startsAtTip = k % 2 === 0;
-      builder.tri(
-        treetop,
-        q,
-        p,
-        PINE_MEDIUM,
-        startsAtTip ? PINE_MEDIUM : PINE_LIGHT,
-        startsAtTip ? PINE_LIGHT : PINE_MEDIUM,
-      );
-      builder.tri(underside, p, q, PINE_DARK, PINE_DARK, PINE_DARK);
-      builder.tri(
-        vector3(x, y + layerHeight + 0.1 * size, z),
-        snowPoints[(k + 1) % (tipCount * 2)],
-        snowPoints[k],
-        SNOW_LIT,
-        SNOW_SHADED,
-        SNOW_SHADED,
-      );
+      const n = (k + 1) % (tipCount * 2);
+      if (!isTop) {
+        builder.tri(inner[k], inner[n], outer[n], innerColors[k], innerColors[n], outerColors[n]);
+      }
+      builder.tri(inner[k], outer[n], outer[k], innerColors[k], outerColors[n], outerColors[k]);
+      if (i < 2) {
+        builder.tri(underside, outer[k], outer[n], PINE_DARK, PINE_DARK, PINE_DARK);
+      }
     }
+  }
+  softenTreeNormals(builder, firstNormal, x, z);
+}
+
+// Drejer fladerne lidt udad, så lyset falder blødt på træet i stedet for at vise hver kant.
+function softenTreeNormals(builder, first, x, z) {
+  const normal = vector3(0, 0, 0);
+  for (let i = first; i < builder.n.length; i += 3) {
+    if (builder.n[i + 1] < 0) {
+      continue;
+    }
+    const outX = builder.p[i] - x;
+    const outZ = builder.p[i + 2] - z;
+    const distance = Math.hypot(outX, outZ) || 1;
+    normal
+      .set(
+        builder.n[i] * 0.5 + (outX / distance) * 0.6,
+        builder.n[i + 1] * 0.5 + 0.35,
+        builder.n[i + 2] * 0.5 + (outZ / distance) * 0.6,
+      )
+      .normalize();
+    builder.n[i] = normal.x;
+    builder.n[i + 1] = normal.y;
+    builder.n[i + 2] = normal.z;
   }
 }
 
-// Enkelt grantræ i tre lag til skov, der er langt væk.
+// Enkelt grantræ i fire lag til skov, der er langt væk.
 const farTreeGeometry = (() => {
   const builder = new ModelBuilder();
-  for (let i = 0; i < 3; i++) {
-    const layerRadius = [2.1, 1.6, 1][i];
-    const y = [0.7, 2.4, 4.2][i];
-    const layerHeight = [3.4, 3, 2.8][i];
+  for (let i = 0; i < 4; i++) {
+    const layerRadius = [2.15, 1.7, 1.2, 0.72][i];
+    const y = [0.6, 2, 3.5, 5][i];
+    const layerHeight = [3, 2.8, 2.6, 2.4][i];
     const tipCount = 5;
+    const top = vector3(0, y + layerHeight, 0);
+    const points = [];
+    const colors = [];
     for (let k = 0; k < tipCount * 2; k++) {
-      const edgePoint = (k, q) => {
-        const a = ((k + i) * Math.PI) / tipCount;
-        const e = q * (k % 2 ? 0.68 : 1);
-        return vector3(Math.cos(a) * e, 0, Math.sin(a) * e);
-      };
-      const p = edgePoint(k, layerRadius);
-      const q = edgePoint((k + 1) % (tipCount * 2), layerRadius);
-      const top = vector3(0, y + layerHeight, 0);
-      p.y = q.y = y;
-      builder.tri(top, q, p, PINE_MEDIUM, PINE_MEDIUM, PINE_LIGHT);
-      const snowShare = 0.55;
-      const a = top.clone().lerp(p, snowShare);
-      const c = top.clone().lerp(q, snowShare);
-      a.multiplyScalar(1.02);
-      c.multiplyScalar(1.02);
-      builder.tri(vector3(0, y + layerHeight + 0.12, 0), c, a, SNOW_LIT, SNOW_SHADED, SNOW_SHADED);
+      const angle = ((k + i * 0.7) * Math.PI) / tipCount;
+      const radius = layerRadius * (k % 2 ? 0.66 : 1);
+      points.push(vector3(Math.cos(angle) * radius, y - (k % 2 ? 0 : 0.3), Math.sin(angle) * radius));
+      colors.push(
+        PINE_MEDIUM.clone().lerp(
+          k % 2 ? PINE_DARK : SNOW_LIT,
+          k % 2 ? 0.4 : clamp(0.28 + Math.cos(angle - 0.9) * 0.2 + (hash(k, i, 5) - 0.5) * 0.6),
+        ),
+      );
+    }
+    const topColor = i === 3 ? SNOW_SHADED : PINE_DARK;
+    for (let k = 0; k < tipCount * 2; k++) {
+      const n = (k + 1) % (tipCount * 2);
+      builder.tri(top, points[n], points[k], topColor, colors[n], colors[k]);
     }
   }
+  softenTreeNormals(builder, 0, 0, 0);
   return builder.geo();
 })();
 
@@ -889,6 +1132,7 @@ function makeModel(type, material = modelMaterial, glassMaterial = windowMateria
 
 // Teksten på bygningernes skilte.
 const SIGN_TEXTS = {
+  garage: 'PISTEMASKINER',
   cafe: 'VARMESTUE',
   restaurant: 'RESTAURANT',
   bar: 'AFTERSKI',

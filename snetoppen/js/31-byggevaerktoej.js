@@ -435,9 +435,13 @@ function pathErrors(path, pathType) {
   if (samples.some((q, i) => i % 2 === 0 && hitsBuilding(q.x, q.z, pathInfo.w / 2 - 1))) {
     o.push('En bygning står i vejen');
   }
-  if (pathType !== 'vandre' && samples.some((q, i) => i % 2 === 0 && hitsPiste(q.x, q.z, 0))) {
+  const crossing =
+    pathType !== 'vandre' && samples.find((q, i) => i % 2 === 0 && hitsPiste(q.x, q.z, 0));
+  if (crossing) {
+    const piste = state.pistes.find((other) => isInsideTrack(crossing.x, crossing.z, [other]));
     o.push(
-      (pathType === 'lang' ? 'Sporet' : pathType === 'baand' ? 'Båndet' : 'Vejen') +
+      (piste ? `${piste.name} ligger i vejen. ` : '') +
+        (pathType === 'lang' ? 'Sporet' : pathType === 'baand' ? 'Båndet' : pathInfo.name + (pathInfo.name.endsWith('e') ? 'n' : 'en')) +
         ' kan ikke krydse en løjpe',
     );
   }

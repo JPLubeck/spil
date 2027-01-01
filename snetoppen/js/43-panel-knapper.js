@@ -671,6 +671,10 @@ const TIPS = [
     () =>
       isSummerNow() || (state.lifts.length > 1 && state.lifts.every((l) => l.runs.length || l.feeds?.length)),
   ],
+  [
+    'Byg en garage med en pistemaskine, så løjperne bliver glatte',
+    () => isSummerNow() || ownedGroomers() > 0,
+  ],
   ['Byg et hotel, så gæsterne kan overnatte', () => state.b.some((b) => b.t === 'hotel' || b.t === 'grand')],
   ['Byg en restaurant', () => state.b.some((b) => b.t === 'restaurant')],
   ['Byg en redningsstation til uheldene', () => state.b.some((b) => b.t === 'redning')],
@@ -708,23 +712,32 @@ byId('tip').onclick = () => {
   if (i === 1) {
     startTool('piste');
   } else {
-    if (i === 7) {
+    if (i === 8) {
       const l = state.lifts[0];
       cameraView.x = l.a[0];
       cameraView.z = l.a[1];
       return openSheet('obj', l);
     }
-    if (i === 9) {
+    if (i === 10) {
       return openSheet('stævne');
     }
-    buildTab = i === 0 || i === 10 ? 'lift' : i === 6 ? 'løj' : i === 4 ? 'drift' : i === 8 ? 'vej' : 'hus';
+    buildTab =
+      i === 0 || i === 11
+        ? 'lift'
+        : i === 7
+          ? 'løj'
+          : i === 2 || i === 5
+            ? 'drift'
+            : i === 9
+              ? 'vej'
+              : 'hus';
     if (i === 0) {
       liftGroupTab = 'ch';
     }
-    if (i === 10) {
+    if (i === 11) {
       liftGroupTab = 'go';
     }
-    openSheet(i === 11 ? 'gst' : 'bld');
+    openSheet(i === 12 ? 'gst' : 'bld');
   }
 };
 
