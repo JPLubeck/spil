@@ -26,7 +26,7 @@ const isGroomed = (p) => state.prepG?.[p.name] === groomingDay();
 const isFreshGroomed = (p) => state.prepG?.[p.name] === state.day && state.h < 15 && p.rode < 12 + p.len / 6;
 
 // Hvor mange meter løjpe holdet kan nå på en time i spillet.
-const groomingRate = () => (groomingDrivers() * 150 * Math.min(1.3, staffCoverage('prep')) * 0.88) / 14;
+const groomingRate = () => (groomingPower() * 150 * 0.88) / 14;
 
 // Rækkefølgen for løjperne: spillerens valg først, så de mest slidte.
 const groomingQueue = () => {

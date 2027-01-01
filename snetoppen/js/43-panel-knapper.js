@@ -510,6 +510,10 @@ byId('sB').addEventListener('click', (e) => {
       trimBeds(o);
       buildBuildingMesh(o);
       refreshNetwork();
+      // Sælges en maskine, skal dens førere heller ikke have løn. Ved køb ansætter refreshNetwork selv
+      if (k === 'maskine' && +n < 0 && state.auto && !isSummerNow()) {
+        state.staff.prep = Math.min(state.staff.prep, staffNeeded().prep);
+      }
       planDay();
     } else {
       o.kind === 'lift' ? rebuildLift(o) : refreshPiste(o);

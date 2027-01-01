@@ -397,7 +397,7 @@ BUILDING_UPGRADES.maskine = {
   n: 'Flere pistemaskiner',
   max: 5,
   k: 0.7,
-  i: 'Hver maskine når op til 4.000 m løjpe på en nat',
+  i: 'Hver maskine når op til 4.000 m løjpe på en nat og skal bruge 3 førere',
 };
 
 BUILDING_UPGRADES.dæk = { n: 'Etage mere', max: 2, k: 1.2, i: '21 pladser mere oven på' };

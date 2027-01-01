@@ -28,6 +28,18 @@ const ownedGroomers = () => groomerGarages().reduce((a, garage) => a + groomersI
 // Hvor mange af førerne der har en maskine at køre i.
 const groomingDrivers = () => Math.min(state.staff.prep, ownedGroomers() * DRIVERS_PER_GROOMER);
 
+// Hvor meget førerne når tilsammen. Øvede førere når mere, og dem på kursus tæller ikke med.
+function groomingPower() {
+  // Nye førere skal kunne køre med det samme og ikke først næste dag
+  if (state.folk.filter((employee) => employee.r === 'prep').length !== state.staff.prep) {
+    syncStaffList();
+  }
+  const drivers = state.folk.filter((employee) => employee.r === 'prep' && !employee.k);
+  const power = drivers.reduce((a, employee) => a + SKILL_POWER[skillLevel(employee)], 0);
+  const withLeader = power * (drivers.some((employee) => employee.l) ? 1.1 : 1);
+  return Math.min(withLeader, ownedGroomers() * DRIVERS_PER_GROOMER);
+}
+
 // Omregner et sted i garagen til et sted på bjerget. side er til højre, og frem er mod porten.
 const garagePoint = (garage, side, frem) => {
   const sin = Math.sin(garage.r);
@@ -224,7 +236,7 @@ const groomerRestText = (machine) =>
 const garageInfo = (garage) => {
   const own = groomers.filter((machine) => machine.garage === garage);
   const outside = own.filter((machine) => machine.sted !== 'hal').length;
-  const needed = ownedGroomers() * DRIVERS_PER_GROOMER;
+  const missing = staffNeeded().prep - state.staff.prep;
   return (
     infoLine(
       'Pistemaskiner',
@@ -236,8 +248,9 @@ const garageInfo = (garage) => {
       `ca. ${formatNumber(Math.round((groomingRate() * 14) / 10) * 100)} m`,
       `Alle dine maskiner tilsammen. Du har ${formatNumber(state.pistes.reduce((a, p) => a + p.len, 0) * 10)} m løjpe`,
     ) +
-    (state.staff.prep < Math.min(needed, staffNeeded().prep)
-      ? `<p class="low">Du har ${state.staff.prep} førere og skal bruge ${staffNeeded().prep}. Ansæt flere under Ansatte.</p>`
+    infoLine('Førere', `${state.staff.prep} af ${staffNeeded().prep}`) +
+    (missing > 0
+      ? `<p class="low">Du mangler ${missing} ${missing > 1 ? 'førere' : 'fører'}, så maskinerne når mindre. Ansæt flere under Ansatte.</p>`
       : '') +
     '<div class="act"><button class="go" data-open2="natten">Vælg nattens løjper</button></div>'
   );

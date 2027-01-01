@@ -1710,7 +1710,7 @@ const SHEETS = {
                     ? 'Sneambulancen eller hospitalets helikopter henter dem'
                     : 'Byg et hospital i dalen, så de alvorligt skadede kan blive raske',
                 )
-              : `<p>${t.i}</p>`) +
+              : `<p>${o.t === 'garage' ? 'Maskinerne kører løjperne glatte om natten og holder her om dagen' : t.i}</p>`) +
           (o.t === 'parkering' ? parkingInfo(o) : '') +
           (o.t === 'garage' ? garageInfo(o) : '') +
           (o.t === 'skole'

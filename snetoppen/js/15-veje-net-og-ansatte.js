@@ -398,11 +398,14 @@ function staffNeeded() {
     serv: 0,
   };
   state.lifts.forEach((lift) => (needed.lift += LIFT_TYPES[lift.type].op));
-  // Om vinteren er der kun brug for så mange førere, som der er pistemaskiner til
-  needed.prep = Math.min(
-    Math.ceil(state.pistes.reduce((a, piste) => a + piste.len, 0) / 150),
-    isSummerNow() ? Infinity : ownedGroomers() * DRIVERS_PER_GROOMER,
-  );
+  needed.prep = Math.ceil(state.pistes.reduce((a, piste) => a + piste.len, 0) / 150);
+  if (!isSummerNow()) {
+    // Den første maskine klarer sig med færre førere, når der er få løjper. De næste skal have fuldt hold
+    const machines = ownedGroomers();
+    needed.prep = machines
+      ? Math.min(needed.prep, DRIVERS_PER_GROOMER) + (machines - 1) * DRIVERS_PER_GROOMER
+      : 0;
+  }
   needed.tek = Math.ceil(state.lifts.length / 2);
   if (isSummerNow()) {
     needed.lav = needed.pat = needed.ryd = 0;
