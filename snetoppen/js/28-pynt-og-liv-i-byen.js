@@ -288,14 +288,16 @@ scene.add(roadCarMeshes);
 // Lader biler køre på hovedvejen og frem og tilbage på byens veje.
 function drawRoadCars() {
   let carCount = 0;
-  const placeCar = (x, z, yaw, i) => {
+  const placeCar = (x, z, yaw, i, y = heightAt(x, z), pitch = 0) => {
     if (carCount >= 24) {
       return;
     }
-    dummyObject.position.set(x, heightAt(x, z) + 0.12, z);
-    dummyObject.rotation.set(0, yaw, 0);
+    dummyObject.position.set(x, y + 0.12, z);
+    dummyObject.rotation.order = 'YXZ';
+    dummyObject.rotation.set(pitch, yaw, 0);
     dummyObject.scale.setScalar(1);
     dummyObject.updateMatrix();
+    dummyObject.rotation.order = 'XYZ';
     roadCarMeshes.setMatrixAt(carCount, dummyObject.matrix);
     roadCarMeshes.setColorAt(
       carCount++,
@@ -318,13 +320,22 @@ function drawRoadCars() {
       const roadLength = carRoad.len;
       const travelled = (animationTime * 7 + i * 45 + roadIndex * 17) % (2 * roadLength);
       const isForward = travelled < roadLength;
-      pointOnPiste(carRoad, isForward ? travelled : 2 * roadLength - travelled, curvePoint);
+      const along = isForward ? travelled : 2 * roadLength - travelled;
+      // Biler inde i en tunnel bliver ikke tegnet
+      if (isInTunnel(carRoad, along)) {
+        continue;
+      }
+      pointOnPiste(carRoad, along, curvePoint);
       const direction = isForward ? 1 : -1;
+      const x = curvePoint.x - curvePoint.tz * 1.5 * direction;
+      const z = curvePoint.z + curvePoint.tx * 1.5 * direction;
       placeCar(
-        curvePoint.x - curvePoint.tz * 1.5 * direction,
-        curvePoint.z + curvePoint.tx * 1.5 * direction,
+        x,
+        z,
         Math.atan2(curvePoint.tx * direction, curvePoint.tz * direction),
         i + roadIndex,
+        trackSurfaceHeight(carRoad, along, x, z),
+        Math.atan((trackLift(carRoad, along - direction) - trackLift(carRoad, along + direction)) / 2),
       );
     }
   });

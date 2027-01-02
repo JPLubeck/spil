@@ -284,6 +284,10 @@ let buildTab = 'forslag';
 // Markerer en knap som valgt, når de to værdier er ens.
 const pressedAttribute = (a, b) => `aria-pressed="${a === b}"`;
 
+// Linjen om broer og tunneler i en vejs oplysninger.
+const crossingsLine = (path) =>
+  path.over?.length ? infoLine('Broer og tunneler', crossingsText(path)) : '';
+
 // Tegner en vandret måler fra 0 til 100, som bliver rød under 35.
 const progressBar = (v, r) =>
   `<div class="bar"><u class="${v < 35 ? 'r' : ''}" style="width:${clamp(v, 0, 100)}%"></u></div>`;

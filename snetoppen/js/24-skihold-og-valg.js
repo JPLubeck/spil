@@ -339,6 +339,10 @@ function startTrackTour(guest) {
       ? [0, track.s.length >> 2, track.s.length >> 1, (track.s.length * 3) >> 2]
       : [0, track.s.length - 1]) {
       const startPoint = track.s[i];
+      // Man kan ikke gå ud på sporet fra en bro eller i en tunnel
+      if (trackLift(track, startPoint.d)) {
+        continue;
+      }
       const distance =
         distanceBetween(startPoint.x, startPoint.z, guest.x, guest.z) +
         (guest.rides[(track.t + track.len) | 0] || 0) * 30 +

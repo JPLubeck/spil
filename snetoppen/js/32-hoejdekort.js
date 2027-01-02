@@ -374,6 +374,9 @@ function findErrorSpot(draft) {
     const q = draft.pts[a.i];
     return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
   }
+  if (errorText.includes('ikke plads til broen')) {
+    return toSpot(draft.sm.trang);
+  }
   if (errorText.includes('bygning')) {
     const w = draft.k === 'vej' ? PATH_TYPES[draft.t].w / 2 - 1 : (draft.w || PISTE_WIDTH) / 2 - 0.5;
     return toSpot(samples.find((q) => hitsBuilding(q.x, q.z, w)));

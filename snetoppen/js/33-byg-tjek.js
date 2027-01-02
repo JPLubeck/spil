@@ -221,13 +221,16 @@ function checkBuild() {
       draft.hint = `${formatNumber(draft.sm.len * 10)} m. Træk i den røde prik for at fortsætte`;
       const s = draft.sm.s;
       if (draft.edit) {
-        draft.cost = Math.max(0, Math.round(((draft.sm.len - samplePiste(draft.edit.pts).len) * pathInfo.per) / 100) * 100);
+        draft.cost = Math.max(0, Math.round(((draft.sm.len - samplePiste(draft.edit.pts).len) * pathInfo.per + Math.max(0, crossingsCost(draft.sm) - crossingsCost(draft.edit))) / 100) * 100);
         draft.txt = 'Ret ' + pathInfo.name.toLowerCase();
         draft.hint = draft.hel
           ? 'Træk i en prik for at flytte det hele'
           : 'Træk i prikkerne. Tryk på stien for at få en ny prik';
       }
       draft.hint = pathJoinHint(draft) || draft.hint;
+      if (draft.sm.over.length) {
+        draft.hint = `${crossingsText(draft.sm)} bygges med. ${draft.hint}`;
+      }
       draft.err = pathErrors(draft.sm, draft.t).find((e) => !draft.før?.includes(e)) || '';
     }
   } else {
@@ -377,6 +380,10 @@ function refreshTool() {
       if (draft.k === 'vej') {
         draft.sm.t = draft.t;
         setBounds(draft.sm);
+        draft.sm.kryds = draft.kryds;
+        // Broer på veje, der er bygget før, ligger fast
+        const index = state.paths.indexOf(draft.edit);
+        findCrossings(draft.sm, draft.edit, index < 0 ? state.paths : state.paths.slice(0, index));
       }
     }
   }
@@ -619,6 +626,11 @@ function refreshTool() {
     targetLift(draft)
       ? `<div class="tf"><button data-t="r1">Let vej til ${targetLift(draft).name}</button>` +
         '<button data-t="r0">Hurtig vej</button></div>'
+      : '') +
+    (draft.k === 'vej' && draft.pts.length > 1 && draft.sm?.meets
+      ? `<div class="tf kryds"><button data-t="kbro" ${pressedAttribute(draft.kryds, 'bro')}>Bro</button>` +
+        `<button data-t="ktunnel" ${pressedAttribute(draft.kryds, 'tunnel')}>Tunnel</button>` +
+        `<button data-t="kingen" ${pressedAttribute(draft.kryds, '')}>Ingen af dem</button></div>`
       : '') +
     (draft.sted
       ? `<div class="tf"><button data-t="vis">Vis stedet</button>${draft.op ? '<button data-t="ret">Ret det for mig</button>' : ''}</div>`

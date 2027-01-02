@@ -515,18 +515,20 @@ function updateFollowCamera(dt) {
   const dirX = follow.fx / vectorLength;
   const dirZ = follow.fz / vectorLength;
   const onLift = target.st === 'ride';
+  // Inde i en tunnel bliver kameraet oppe over jorden
+  const underground = ['xc', 'walk'].includes(target.st) && target.tun ? TUNNEL_DEPTH : 0;
   if (follow.øje && !inCabin && target.st !== 'down' && target.st !== 'sled') {
     follow.skjul = target;
     const eyeHeight = target.mask ? 3.6 : 1.75 * (target.sc || 1);
     const q = 9;
     cameraView.chase = {
       x: target.x + dirX * (target.mask ? 1.6 : 0.25),
-      y: target.y + eyeHeight,
+      y: target.y + eyeHeight + underground,
       z: target.z + dirZ * (target.mask ? 1.6 : 0.25),
       lx: target.x + dirX * q,
       ly: onLift
         ? target.y + eyeHeight + 1.2
-        : lerp(target.y + eyeHeight, heightAt(target.x + dirX * q, target.z + dirZ * q) + 1.3, 0.85),
+        : lerp(target.y + eyeHeight + underground, heightAt(target.x + dirX * q, target.z + dirZ * q) + 1.3, 0.85),
       lz: target.z + dirZ * q,
     };
     setCameraNear(0.4);
@@ -534,10 +536,10 @@ function updateFollowCamera(dt) {
     const followDistance = inCabin ? 17 : target.mask ? 16 : onLift ? 11 : 8.5;
     cameraView.chase = {
       x: target.x - dirX * followDistance,
-      y: target.y + (inCabin ? 6 : target.mask ? 7.5 : onLift ? 3 : 4),
+      y: target.y + (inCabin ? 6 : target.mask ? 7.5 : onLift ? 3 : 4) + underground,
       z: target.z - dirZ * followDistance,
       lx: target.x + dirX * 5,
-      ly: target.y + (inCabin ? 1 : 1.2),
+      ly: target.y + (inCabin ? 1 : 1.2) + underground,
       lz: target.z + dirZ * 5,
     };
     setCameraNear(1);

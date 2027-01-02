@@ -10,14 +10,14 @@ const PATH_TYPES = {
     name: 'Gågade',
     w: 5,
     per: 90,
-    info: 'Brosten og gadelygter. Gæsterne går hurtigere og bliver glade',
+    info: 'Brosten og gadelygter. Gæsterne går hurtigere og bliver glade. Kan få broer og tunneler',
   },
-  sti: { name: 'Gangsti', w: 2.6, per: 35, info: 'Smal og billig sti mellem husene' },
+  sti: { name: 'Gangsti', w: 2.6, per: 35, info: 'Smal og billig sti mellem husene. Kan gå på bro over en løjpe' },
   lang: {
     name: 'Langrendsspor',
     w: 4.6,
     per: 55,
-    info: 'Fladt spor til langrendsløbere. Slut ved starten for at lave en ring',
+    info: 'Fladt spor til langrendsløbere. Kan gå på bro over veje og løjper og i tunnel under huse',
   },
   baand: {
     name: 'Transportbånd',
@@ -162,6 +162,16 @@ const moveWalkways = (t) => {
 function walkwayMesh(path, isPreview) {
   const group = new three.Group();
   const builder = new ModelBuilder();
+  // Båndets højde, også på broer. Inde i en tunnel bliver det ikke tegnet
+  const beltHeight = (point, x, z) =>
+    trackLift(path, point.d) > 0
+      ? trackSurfaceHeight(path, point.d, x, z)
+      : Math.max(heightAt(x, z), point.y);
+  const isHidden = (point) => isInTunnel(path, point.d);
+  const crossings = crossingsMesh(path, isPreview);
+  if (crossings) {
+    group.add(crossings);
+  }
   const addRibbon = (innerEdge, outerEdge, heightOffset, m, direction) => {
     const positions = [];
     const textureCoords = [];
@@ -170,10 +180,10 @@ function walkwayMesh(path, isPreview) {
       [innerEdge, outerEdge].forEach((sideOffset, j) => {
         const x = point.x - point.tz * sideOffset;
         const z = point.z + point.tx * sideOffset;
-        positions.push(x, Math.max(heightAt(x, z), point.y) + heightOffset, z);
+        positions.push(x, beltHeight(point, x, z) + heightOffset, z);
         textureCoords.push(direction > 0 ? j : 1 - j, (point.d * direction) / 2.5);
       });
-      if (i) {
+      if (i && !isHidden(point)) {
         const k = i * 2 - 2;
         triangles.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
       }
@@ -196,8 +206,8 @@ function walkwayMesh(path, isPreview) {
       const point = path.s[Math.min(i, path.s.length - 1)];
       const x = point.x - point.tz * sideOffset;
       const z = point.z + point.tx * sideOffset;
-      const v = vector3(x, Math.max(heightAt(x, z), point.y) + h, z);
-      if (f) {
+      const v = isHidden(point) ? null : vector3(x, beltHeight(point, x, z) + h, z);
+      if (f && v) {
         builder.beam(f, v, railRadius, k);
       }
       f = v;
@@ -210,12 +220,12 @@ function walkwayMesh(path, isPreview) {
   addRail(1.7, 1.05, 0xd3222c, 0.06);
   let nextPost = 0.5;
   for (const point of path.s) {
-    if (point.d >= nextPost || point.d >= path.len - 0.01) {
+    if ((point.d >= nextPost || point.d >= path.len - 0.01) && !isHidden(point)) {
       nextPost = point.d + 4.5;
       for (const e of [-1, 1]) {
         const x = point.x - point.tz * e * 1.7;
         const z = point.z + point.tx * e * 1.7;
-        builder.cyl(0.05, 0.05, 1.05, x, Math.max(heightAt(x, z), point.y), z, 0x5c6a74, 5);
+        builder.cyl(0.05, 0.05, 1.05, x, beltHeight(point, x, z), z, 0x5c6a74, 5);
       }
     }
   }
@@ -267,9 +277,13 @@ function hikingTrailMesh(path, isPreview, drawOrder) {
       ],
       material,
       0.6 + drawOrder * 0.004,
-      { uv: [2.6, 2.6], fade: false, mask: () => 1 },
+      { uv: [2.6, 2.6], fade: false, mask: () => 1, ...crossingStrip(path) },
     ),
   );
+  const crossings = crossingsMesh(path, isPreview);
+  if (crossings) {
+    group.add(crossings);
+  }
   if (isPreview) {
     return group;
   }
@@ -277,8 +291,8 @@ function hikingTrailMesh(path, isPreview, drawOrder) {
   let nextPost = 3;
   let postCount = 0;
   for (const point of path.s) {
-    if (point.d >= nextPost) {
-      nextPost += 20;
+    if (point.d >= nextPost && !crossingAt(path, point.d)) {
+      nextPost = point.d + 20;
       const e = postCount++ % 2 ? 1 : -1;
       const x = point.x - point.tz * e * 1.7;
       const z = point.z + point.tx * e * 1.7;
@@ -308,7 +322,7 @@ function hikingTrailMesh(path, isPreview, drawOrder) {
   for (const point of path.s) {
     if (point.d >= nextStep) {
       nextStep += 0.9;
-      if (Math.abs(point.sl) > 0.3) {
+      if (Math.abs(point.sl) > 0.3 && !crossingAt(path, point.d)) {
         builder.rb(
           1.8,
           0.2,
@@ -369,7 +383,7 @@ function pathMesh(path, others = [], isPreview, drawOrder = 0) {
     ],
     m,
     0.5 + drawOrder * 0.004 + (path.t === 'bil' ? 0 : 0.2),
-    { uv: textureSize, fade: false },
+    { uv: textureSize, fade: false, ...crossingStrip(path) },
   );
   const uvAttribute = surface.geometry.attributes.uv;
   if (path.t === 'bil' || path.t === 'lang') {
@@ -404,9 +418,13 @@ function pathMesh(path, others = [], isPreview, drawOrder = 0) {
         ].sort((a, b) => a[0] - b[0]),
         edgeMaterial,
         0.8,
-        { fade: false, mask: (x, z, point) => edgeMask(x, z) },
+        { fade: false, mask: (x, z, point) => (crossingAt(path, point.d) ? 0 : edgeMask(x, z)) },
       ),
     );
+  }
+  const crossings = crossingsMesh(path, isPreview);
+  if (crossings) {
+    group.add(crossings);
   }
   // Rækkernes egen synlighed ligger i masken
   if (!isPreview && path.t === 'lang') {
@@ -420,7 +438,7 @@ function pathMesh(path, others = [], isPreview, drawOrder = 0) {
         const x = point.x - point.tz * e * (halfWidth + 0.7);
         const z = point.z + point.tx * e * (halfWidth + 0.7);
         const y = heightAt(x, z);
-        if (isInsideTrack(x, z, others, 0.3)) {
+        if (isInsideTrack(x, z, others, 0.3) || crossingAt(path, point.d)) {
           continue;
         }
         b.cyl(0.06, 0.06, 1.9, x, y, z, 0xf2f4f5, 6);
@@ -445,7 +463,7 @@ function pathMesh(path, others = [], isPreview, drawOrder = 0) {
         const x = point.x - point.tz * e * (halfWidth + 0.7);
         const z = point.z + point.tx * e * (halfWidth + 0.7);
         const y = heightAt(x, z);
-        if (isInsideTrack(x, z, others, 0.4)) {
+        if (isInsideTrack(x, z, others, 0.4) || crossingAt(path, point.d)) {
           continue;
         }
         b.cyl(0.13, 0.2, 0.5, x, y, z, 0x27313c, 8);

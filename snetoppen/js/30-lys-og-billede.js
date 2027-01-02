@@ -318,6 +318,7 @@ function draw(dt) {
   realTime += dt;
   animationTime += gameDt;
   moveWalkways(animationTime);
+  updateTunnelShade();
   {
     const st = byId('storm');
     if (st._p !== !gameDt) {
@@ -436,7 +437,7 @@ function draw(dt) {
       !bareGround &&
       !g.xc &&
       (st === 'walk' || st === 'idle') &&
-      (g.y > 4.5 || ((g.skub || g.bd) && st === 'walk'));
+      (g.y - (st === 'walk' ? g.haev || 0 : 0) > 4.5 || ((g.skub || g.bd) && st === 'walk'));
     const on =
       walksOnSkis ||
       (st === 'off' && hasGear) ||

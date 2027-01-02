@@ -1513,6 +1513,7 @@ const SHEETS = {
         return [
           v.name,
           infoLine('Længde', formatNumber(o.len * 10) + ' m', 'Et bånd hver vej') +
+            crossingsLine(o) +
             infoLine('Ture i dag', formatNumber(o.rode)) +
             `<p>${v.info}.</p>` +
             demolishButton +
@@ -1528,6 +1529,7 @@ const SHEETS = {
             isLoop(o) ? 'Rundtur' : 'Ud og hjem ad samme vej',
           ) +
             infoLine('Højeste punkt', formatNumber(Math.max(...o.s.map((q) => q.y)) * 10) + ' m') +
+            crossingsLine(o) +
             infoLine('Ture i dag', formatNumber(o.rode)) +
             '<h3>Det kan man opleve</h3>' +
             (o.mål?.length
@@ -1553,7 +1555,11 @@ const SHEETS = {
               ? '<p class="low">Sporet er lukket, fordi der mangler sne. ' +
                 'Køb kunstsne, eller vent på snevejr.</p>'
               : '') +
+            crossingsLine(o) +
             '<p>Langrendsløbere kommer af sig selv, når der er et spor. De behøver ingen lift.</p>' +
+            (o.kryds
+              ? ''
+              : '<p>Tryk på Ret eller flyt, hvis sporet skal på bro over veje og løjper eller i tunnel.</p>') +
             (o.sne
               ? infoLine('Kunstsne', 'Ja', 'Sporet er hvidt hele vinteren')
               : `<div class="act"><button data-a="spsne" ${canAfford(trackSnowCost(o)) ? '' : 'disabled'}>Kunstsne på sporet, ${formatKr(trackSnowCost(o))}</button>` +
@@ -1569,6 +1575,7 @@ const SHEETS = {
       return [
         v.name,
         infoLine('Længde', formatNumber(o.len * 10) + ' m') +
+          crossingsLine(o) +
           `<p>${v.info}.</p><h3>Skift type</h3><div class="types">` +
           Object.entries(PATH_TYPES)
             .filter(([k]) => k !== 'lang' && k !== 'baand' && k !== 'vandre')

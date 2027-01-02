@@ -712,11 +712,11 @@ function linkSightsToTrails() {
 function updateHiker(guest, trail, dt) {
   if (trail.ev) {
     pointOnPiste(trail, guest.d, curvePoint);
-    const sideOffset = (guest.id % 2 ? 1 : -1) * 2.8;
+    const sideOffset = (guest.id % 2 ? 1 : -1) * (trackLift(trail, guest.d) > 0 ? 0.9 : 2.8);
     guest.v = 0;
     guest.x = lerp(guest.x, curvePoint.x - curvePoint.tz * sideOffset, clamp(dt * 2));
     guest.z = lerp(guest.z, curvePoint.z + curvePoint.tx * sideOffset, clamp(dt * 2));
-    guest.y = heightAt(guest.x, guest.z) + 0.05;
+    guest.y = trackSurfaceHeight(trail, guest.d, guest.x, guest.z) + 0.05;
     guest.yaw = Math.atan2(curvePoint.tz * sideOffset, -curvePoint.tx * sideOffset);
     guest.pau = 0.2;
     guest.say = 'Heja, heja!';
@@ -757,7 +757,8 @@ function updateHiker(guest, trail, dt) {
   const sideOffset = guest.xo * 0.45 * guest.dir;
   guest.x = curvePoint.x - curvePoint.tz * sideOffset;
   guest.z = curvePoint.z + curvePoint.tx * sideOffset;
-  guest.y = heightAt(guest.x, guest.z) + 0.1;
+  guest.tun = isInTunnel(trail, guest.d);
+  guest.y = trackSurfaceHeight(trail, guest.d, guest.x, guest.z) + 0.1;
   guest.yaw = Math.atan2(curvePoint.tx * guest.dir, curvePoint.tz * guest.dir);
   for (const sight of trail.mål || []) {
     if (

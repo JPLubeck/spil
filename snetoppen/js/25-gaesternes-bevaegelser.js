@@ -66,6 +66,19 @@ function glideOffLift(guest, lift, dt) {
   }
 }
 
+// Hvor meget en gående gæst er løftet fra jorden af en bro. Minus betyder nede i en tunnel.
+function walkLift(guest) {
+  const { fra, til } = guest;
+  if (!fra || !til || fra.path !== til.path || !til.path.over?.length) {
+    return 0;
+  }
+  const left = distanceBetween(guest.x, guest.z, guest.tx, guest.tz);
+  const d = lerp(fra.d, til.d, clamp(1 - left / (guest.trin || 1)));
+  return trackLift(til.path, d)
+    ? trackSurfaceHeight(til.path, d, guest.x, guest.z) - heightAt(guest.x, guest.z)
+    : 0;
+}
+
 // Et punkt på den bløde bue gennem fire punkter. u går fra 0 til 1.
 const arcAt = (p, u, axis) => {
   const w = 1 - u;
@@ -271,7 +284,7 @@ function updateGuest(guest, dt) {
     const dx = guest.tx - guest.x;
     const dz = guest.tz - guest.z;
     const distance = Math.hypot(dx, dz);
-    const isGlidingDown = guest.y - heightAt(guest.tx, guest.tz) > 7 && guest.gear;
+    const isGlidingDown = guest.y - (guest.haev || 0) - heightAt(guest.tx, guest.tz) > 7 && guest.gear;
     const v =
       (guest.bd ? 8 : isGlidingDown ? 10 : guest.skub ? 5.2 : guest.sti && guest.way ? 6.2 : 4.6) *
       (guest.vip && !guest.bd ? 1.6 : 1) *
@@ -285,6 +298,7 @@ function updateGuest(guest, dt) {
         guest.tz = guest.fz;
         guest.way = null;
         guest.bd = null;
+        guest.fra = guest.til = null;
       }
       guest.mood = Math.min(100, guest.mood + 0.05);
     } else if (distance <= v) {
@@ -300,7 +314,9 @@ function updateGuest(guest, dt) {
       guest.z += (dz / distance) * v;
       guest.yaw = Math.atan2(dx, dz);
     }
-    guest.y = heightAt(guest.x, guest.z) + (guest.bd ? 0.33 : 0);
+    guest.haev = walkLift(guest);
+    guest.tun = guest.haev < 0;
+    guest.y = heightAt(guest.x, guest.z) + guest.haev + (guest.bd ? 0.33 : 0);
     if (!isGlidingDown) {
       guest.en -= hoursPassed * (guest.bd ? 0.5 : 3);
     }
@@ -646,13 +662,14 @@ function updateGuest(guest, dt) {
     if (trail.t === 'vandre') {
       return updateHiker(guest, trail, dt);
     }
-    pointOnPiste(trail, guest.d, curvePoint);
+    const trackDistance = guest.d;
+    pointOnPiste(trail, trackDistance, curvePoint);
     if (trail.ev) {
-      const sideOffset = (guest.id % 2 ? 1 : -1) * 3.8;
+      const sideOffset = (guest.id % 2 ? 1 : -1) * (trackLift(trail, guest.d) > 0 ? 2.1 : 3.8);
       guest.v = 0;
       guest.x = lerp(guest.x, curvePoint.x - curvePoint.tz * sideOffset, clamp(dt * 2));
       guest.z = lerp(guest.z, curvePoint.z + curvePoint.tx * sideOffset, clamp(dt * 2));
-      guest.y = heightAt(guest.x, guest.z) + 0.05;
+      guest.y = trackSurfaceHeight(trail, guest.d, guest.x, guest.z) + 0.05;
       guest.yaw = Math.atan2(curvePoint.tz * sideOffset, -curvePoint.tx * sideOffset);
       guest.say = 'Heja, heja!';
       return;
@@ -660,7 +677,9 @@ function updateGuest(guest, dt) {
     const s =
       trail.s[
         Math.min(trail.s.length - 1, Math.max(0, Math.round((guest.d / trail.len) * (trail.s.length - 1))))
-      ].sl * guest.dir;
+      ].sl *
+        guest.dir +
+      bridgeSlope(trail, guest.d) * guest.dir;
     guest.v = lerp(guest.v, clamp(4.4 + guest.sk * 0.7 + s * 14, 1.9, 9), clamp(dt));
     guest.d += guest.v * guest.dir * dt;
     guest.left -= guest.v * dt;
@@ -673,10 +692,12 @@ function updateGuest(guest, dt) {
     const sideOffset = guest.xo * guest.dir;
     guest.x = curvePoint.x - curvePoint.tz * sideOffset;
     guest.z = curvePoint.z + curvePoint.tx * sideOffset;
-    guest.y = heightAt(guest.x, guest.z) + 0.18;
+    const lift = trackLift(trail, trackDistance);
+    guest.tun = lift < 0;
+    guest.y = (lift ? trackSurfaceHeight(trail, trackDistance, guest.x, guest.z) : heightAt(guest.x, guest.z)) + 0.18;
     guest.yaw = Math.atan2(curvePoint.tx * guest.dir, curvePoint.tz * guest.dir);
     guest.xs = s;
-    if (guest.left <= 0) {
+    if (guest.left <= 0 && !lift) {
       trail.rode++;
       state.c.xc++;
       const k = (trail.t + trail.len) | 0;

@@ -132,6 +132,10 @@ function startTool(toolKind, buildType, edit) {
   closeSheet();
   clearGhost();
   tool = { k: toolKind, t: buildType, r: 0, pts: [], edit };
+  if (toolKind === 'vej') {
+    // Gader og stier mødes normalt i samme højde, indtil spilleren vælger andet
+    tool.kryds = edit ? edit.kryds || '' : ['lang', 'baand'].includes(buildType) ? 'bro' : '';
+  }
   if (toolKind === 'b') {
     const p = edit
       ? [edit.x, edit.z]
@@ -426,14 +430,18 @@ const hitsPiste = (x, z, r) =>
 // Hvad står i vejen for en vej eller et spor? Stod det der i forvejen, må stien stadig rettes
 // Finder alt, der er i vejen for en vej, en sti, et spor eller et transportbånd.
 function pathErrors(path, pathType) {
-  const samples = path.s;
+  // Hvor sporet går på bro eller i tunnel, er der ikke noget i vejen
+  const samples = path.over?.length ? path.s.filter((q) => !isCrossedAt(path, q.d)) : path.s;
   const pathInfo = PATH_TYPES[pathType];
   const o = [];
-  if (samples.some((q) => !isInBuildArea([q.x, q.z]) && !isOnPlatform(q.x, q.z))) {
+  if (path.s.some((q) => !isInBuildArea([q.x, q.z]) && !isOnPlatform(q.x, q.z))) {
     o.push('Uden for området, eller ikke låst op endnu');
   }
+  if (path.trang) {
+    o.push('Her er ikke plads til broen eller tunnelen. Træk den længere ud på begge sider');
+  }
   if (samples.some((q, i) => i % 2 === 0 && hitsBuilding(q.x, q.z, pathInfo.w / 2 - 1))) {
-    o.push('En bygning står i vejen');
+    o.push('En bygning står i vejen' + (path.kryds ? '' : '. Vælg Bro eller Tunnel'));
   }
   const crossing =
     pathType !== 'vandre' && samples.find((q, i) => i % 2 === 0 && hitsPiste(q.x, q.z, 0));
@@ -442,14 +450,18 @@ function pathErrors(path, pathType) {
     o.push(
       (piste ? `${piste.name} ligger i vejen. ` : '') +
         (pathType === 'lang' ? 'Sporet' : pathType === 'baand' ? 'Båndet' : pathInfo.name + (pathInfo.name.endsWith('e') ? 'n' : 'en')) +
-        ' kan ikke krydse en løjpe',
+        ' kan ikke krydse en løjpe' +
+        (path.kryds ? '' : '. Vælg Bro eller Tunnel'),
     );
   }
   if (
     pathType === 'baand' &&
     streets().some((o) => o.t === 'bil' && samples.some((q) => isInsideTrack(q.x, q.z, [o], 0.5)))
   ) {
-    o.push('Båndet kan ikke krydse en bilvej');
+    o.push(
+      'Båndet kan ikke krydse en bilvej. ' +
+        (path.kryds ? 'Træk det længere ud på begge sider, så der er plads' : 'Vælg Bro eller Tunnel'),
+    );
   }
   if (
     samples.some((q) => Math.abs(q.sl) > (pathType === 'lang' ? 0.26 : pathType === 'vandre' ? 0.8 : 0.38))

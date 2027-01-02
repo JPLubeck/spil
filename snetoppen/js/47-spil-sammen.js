@@ -92,7 +92,7 @@ const multiplayer = (() => {
       look: l.look || null,
     }),
     piste: (p) => ({ pts: roundPoints(p.pts), name: p.name, up: p.up, t: p.t || '', mtb: p.mtb ? 1 : 0 }),
-    vej: (p) => ({ t: p.t, pts: roundPoints(p.pts) }),
+    vej: (p) => ({ t: p.t, pts: roundPoints(p.pts), kryds: p.kryds || '' }),
     b: (b) => ({
       t: b.t,
       x: roundTo3(b.x),
@@ -286,7 +286,7 @@ const multiplayer = (() => {
           }
           refreshPiste(g);
         } else if (q.k === 'vej') {
-          Object.assign(g, { t: o.t, w: PATH_TYPES[o.t].w, pts: o.pts }, samplePiste(o.pts));
+          Object.assign(g, { t: o.t, w: PATH_TYPES[o.t].w, pts: o.pts, kryds: CROSSING_PRICE[o.kryds] ? o.kryds : '' }, samplePiste(o.pts));
           setBounds(g);
           drawnStreetsKey = '';
         } else {

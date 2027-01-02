@@ -102,7 +102,7 @@ let rescueNetworkKey = '';
 function buildRescueNetwork() {
   const networkKey =
     state.pistes.map((p) => p.len.toFixed(1) + p.s[0].x.toFixed(1)).join() +
-    state.paths.map((p) => p.len.toFixed(1)).join();
+    state.paths.map((p) => p.len.toFixed(1) + (p.over?.length || '')).join();
   if (networkKey === rescueNetworkKey) {
     return;
   }
@@ -112,13 +112,18 @@ function buildRescueNetwork() {
     ...state.pistes.map((p) => ({ s: p.s, w: p.w, p: 1 })),
     ...streets()
       .filter((p) => p.t !== 'baand')
-      .map((p) => ({ s: p.s, w: p.w, p: 0 })),
+      .map((p) => ({ s: p.s, w: p.w, p: 0, path: p })),
   ];
   const valleyNodes = [];
   lines.forEach((line, i) => {
     let lastNode = -1;
     let d = -9;
     line.s.forEach((q, j) => {
+      // Redderne bruger ikke broer og tunneler
+      if (line.path && trackLift(line.path, q.d)) {
+        lastNode = -1;
+        return;
+      }
       const isLastPoint = j === line.s.length - 1;
       if (q.d - d < 4 && !isLastPoint) {
         return;

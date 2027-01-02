@@ -573,6 +573,14 @@ function setupRace(contest, venueInfo, free) {
     raceData.D = raceData.laps * p.len;
     raceData.d0 = isLoop2 ? 6 : Math.min(14, p.len * 0.3);
     raceData.bl = p.t === 'vandre';
+    // Start og mål skal ligge fri af broer og tunneler
+    const isFree = (d) => !crossingAt(p, d) && !crossingAt(p, d - 7);
+    for (let d = raceData.d0; d < p.len - 4; d++) {
+      if (isFree(d)) {
+        raceData.d0 = d;
+        break;
+      }
+    }
     if (raceData.bl) {
       if (!isLoop2) {
         raceData.laps = 1;
@@ -640,7 +648,16 @@ function xcPositionAt(R, d, o) {
   const tz = curvePoint.tz * dir;
   const x = curvePoint.x - tz * w;
   const z = curvePoint.z + tx * w;
-  return { x, z, y: heightAt(x, z) + 0.18, tx, tz, sl: q.sl * dir };
+  const lift = trackLift(p, u);
+  return {
+    x,
+    z,
+    y: (lift ? trackSurfaceHeight(p, u, x, z) : heightAt(x, z)) + 0.18,
+    tx,
+    tz,
+    sl: (q.sl + bridgeSlope(p, u)) * dir,
+    lift,
+  };
 }
 
 // Hvor hurtigt uret går. Bjergløb viser længere tid end andre løb.

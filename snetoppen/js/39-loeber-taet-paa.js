@@ -378,7 +378,7 @@ function updateSkiTracks(raceData, player, playerPos, dt) {
     const nz = (newMid[0] - prevMid[0]) / moveLength;
     const skiSpread = nx * (skiSpots[1][0] - skiSpots[0][0]) + nz * (skiSpots[1][1] - skiSpots[0][1]);
     const skidding = Math.abs(skiSpread) < 0.3;
-    const y = (x, z) => (raceData.x ? heightAt(x, z) + 0.15 : pisteSurfaceHeight(raceData.p, x, z, player.o));
+    const y = (x, z) => (raceData.x ? heightAt(x, z) + 0.15 + playerPos.lift : pisteSurfaceHeight(raceData.p, x, z, player.o));
     if (skidding !== closeUp.slip) {
       closeUp.slip = skidding;
       closeUp.kl = null;
@@ -702,7 +702,8 @@ function selfPosition(raceData, player) {
   }
   if (raceData.x) {
     const P = xcPositionAt(raceData, player.d, player.o || 0);
-    return { x: P.x, y: P.y, z: P.z, yaw: Math.atan2(P.tx, P.tz), fx: P.tx, fz: P.tz };
+    player.tun = P.lift < 0;
+    return { x: P.x, y: P.y, z: P.z, yaw: Math.atan2(P.tx, P.tz), fx: P.tx, fz: P.tz, lift: P.lift };
   }
   if (raceData.b) {
     const h = skiJumpPoint(raceData.b.x, raceData.b.z, raceData.b.r, player.k, player.s, player.rt || 1);
@@ -837,10 +838,10 @@ function updateChaseCam(raceData, player) {
           heightAt(playerPos.x, playerPos.z) + 4.2,
           heightAt(playerPos.x - dirX * followDist, playerPos.z - dirZ * followDist) + 3,
         )
-      : playerPos.y + (raceData.b ? 6 : raceData.x ? 7 : 4.6),
+      : playerPos.y + (raceData.b ? 6 : raceData.x ? 7 : 4.6) + Math.max(0, -(playerPos.lift || 0)),
     z: playerPos.z - dirZ * followDist,
     lx: playerPos.x + dirX * 6,
-    ly: raceData.b ? playerPos.y - 1 : heightAt(playerPos.x + dirX * 6, playerPos.z + dirZ * 6) + 0.9,
+    ly: raceData.b ? playerPos.y - 1 : heightAt(playerPos.x + dirX * 6, playerPos.z + dirZ * 6) + 0.9 + Math.max(0, playerPos.lift || 0),
     lz: playerPos.z + dirZ * 6,
   };
   cameraView.x = playerPos.x;

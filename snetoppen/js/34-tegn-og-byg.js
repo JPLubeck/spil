@@ -435,6 +435,11 @@ byId('tB').onclick = (e) => {
   if (a === 'r1' || a === 'r0') {
     return suggestRoute(a === 'r1');
   }
+  if (a === 'kbro' || a === 'ktunnel' || a === 'kingen') {
+    t.kryds = a === 'kingen' ? '' : a.slice(1);
+    refreshTool();
+    return beep(620);
+  }
   if (a === 'kobl') {
     t.pts.push(...t.fors.pts);
     t.sel = null;
@@ -534,7 +539,7 @@ byId('tB').onclick = (e) => {
         }
       }
       const L0 = o.len;
-      Object.assign(o, samplePiste(t.pts), { pts: t.pts.map((q) => [...q]) });
+      Object.assign(o, samplePiste(t.pts), { pts: t.pts.map((q) => [...q]), kryds: t.kryds || '' });
       setBounds(o);
       if (Math.abs(L0 - o.len) > 1) {
         o.rec = 0;
@@ -578,7 +583,7 @@ byId('tB').onclick = (e) => {
   } else if (t.k === 'lift') {
     o = addLift({ type: t.t, a: t.a, b: t.b });
   } else if (t.k === 'vej') {
-    o = addPath({ t: t.t, pts: t.pts });
+    o = addPath({ t: t.t, pts: t.pts, kryds: t.kryds });
   } else {
     o = addPiste({ pts: t.pts, t: t.t, mtb: isSummerNow() });
   }

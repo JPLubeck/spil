@@ -23,6 +23,7 @@ const makePath = (o) => {
     t: o.t,
     sne: o.sne || 0,
     rec: o.rec || 0,
+    kryds: CROSSING_PRICE[o.kryds] ? o.kryds : '',
     pts: o.pts,
     base: o.base,
     rode: 0,
@@ -45,7 +46,10 @@ function addPath(o) {
 function rebuildStreets() {
   roundStreetCorners();
   const roads = streets();
-  const k = state.id + roads.map((p) => p.t + p.len.toFixed(1) + p.s[0].x + p.s[0].z).join();
+  state.paths.forEach((p, i) => p.kryds ? findCrossings(p, null, state.paths.slice(0, i)) : (p.over = []));
+  const crossingsKey = (p) => (p.over || []).map((c) => c.k + c.a.toFixed(1) + '_' + c.b.toFixed(1)).join();
+  const k =
+    state.id + roads.map((p) => p.t + p.len.toFixed(1) + p.s[0].x + p.s[0].z + crossingsKey(p)).join();
   if (k === drawnStreetsKey) {
     return;
   }
@@ -67,13 +71,18 @@ function rebuildStreets() {
       p.t === 'lang' ||
       p.s.forEach((q, j) => {
         if (j % 3 === 0 || j === p.s.length - 1) {
-          streetNodes.push({ x: q.x, z: q.z, p: i, j, n: [], b: p.t === 'baand' ? p : null });
+          // op = oppe på en bro eller nede i en tunnel, så man ikke kan komme til og fra andre veje
+          const info = { path: p, d: q.d, op: Math.abs(trackLift(p, q.d)) > 0.4, i: streetNodes.length };
+          streetNodes.push({ x: q.x, z: q.z, p: i, j, n: [], b: p.t === 'baand' ? p : null, info });
         }
       }),
   );
   streetNodes.forEach((a, i) => {
     for (let k = i + 1; k < streetNodes.length; k++) {
       const b = streetNodes[k];
+      if (a.p !== b.p && (a.info.op || b.info.op)) {
+        continue;
+      }
       const gap = distanceBetween(a.x, a.z, b.x, b.z);
       if (a.p === b.p ? k === i + 1 : gap < (a.b || b.b ? 9 : 5.5)) {
         const walkCost = a.p === b.p && a.b ? gap * 0.4 : gap;
@@ -86,9 +95,10 @@ function rebuildStreets() {
 
 // Korteste vej ad gaderne, hvis den er omvejen værd
 // Finder den korteste gåtur ad vejene, hvis den er omvejen værd.
-function findWalkRoute(x0, z0, x1, z1) {
+// from er det sted på en bro eller i en tunnel, gæsten er i gang med at gå over.
+function findWalkRoute(x0, z0, x1, z1, from) {
   const directDistance = distanceBetween(x0, z0, x1, z1);
-  if (directDistance < 16 || !streetNodes.length) {
+  if ((directDistance < 16 && !from) || !streetNodes.length) {
     return null;
   }
   let startNode = -1;
@@ -96,6 +106,9 @@ function findWalkRoute(x0, z0, x1, z1) {
   let startGap = 24;
   let endGap = 24;
   streetNodes.forEach((node, i) => {
+    if (node.info.op) {
+      return;
+    }
     const toStart = distanceBetween(node.x, node.z, x0, z0);
     const toEnd = distanceBetween(node.x, node.z, x1, z1);
     if (toStart < startGap) {
@@ -107,6 +120,21 @@ function findWalkRoute(x0, z0, x1, z1) {
       endNode = i;
     }
   });
+  if (from) {
+    startNode = from.i;
+    startGap = 0;
+    // Ligger målet langt fra alle veje, går gæsten først færdig over broen
+    if (endNode < 0) {
+      endGap = 1e9;
+      streetNodes.forEach((node, i) => {
+        const toEnd = distanceBetween(node.x, node.z, x1, z1);
+        if (node.info.path === from.path && !node.info.op && toEnd < endGap) {
+          endGap = toEnd;
+          endNode = i;
+        }
+      });
+    }
+  }
   if (startNode < 0 || endNode < 0 || startNode === endNode) {
     return null;
   }
@@ -135,7 +163,10 @@ function findWalkRoute(x0, z0, x1, z1) {
       }
     }
   }
-  if (costs[endNode] === 1e9 || startGap + endGap + costs[endNode] * 0.68 > directDistance * 1.08) {
+  if (
+    costs[endNode] === 1e9 ||
+    (!from && startGap + endGap + costs[endNode] * 0.68 > directDistance * 1.08)
+  ) {
     return null;
   }
   const order = [];
@@ -149,14 +180,15 @@ function findWalkRoute(x0, z0, x1, z1) {
     const after = streetNodes[order[k + 1]];
     const onBelt = before && before.p === node.p && node.b;
     if (!node.b || (!onBelt && !(after && after.p === node.p))) {
-      return [node.x + randomRange(-1, 1), node.z + randomRange(-1, 1)];
+      const spread = node.info.op ? 0.6 : 1;
+      return [node.x + randomRange(-spread, spread), node.z + randomRange(-spread, spread), null, node.info];
     }
     const beltFrom = onBelt ? before : node;
     const beltTo = after && after.p === node.p ? after : node;
     const dx = beltTo.x - beltFrom.x;
     const dz = beltTo.z - beltFrom.z;
     const beltLength = Math.hypot(dx, dz) || 1;
-    return [node.x - (dz / beltLength) * 0.83, node.z + (dx / beltLength) * 0.83, onBelt];
+    return [node.x - (dz / beltLength) * 0.83, node.z + (dx / beltLength) * 0.83, onBelt, node.info];
   });
 }
 
@@ -168,6 +200,9 @@ function nextWaypoint(g) {
   g.tx = w[0];
   g.tz = w[1];
   g.bd = w[2] || null;
+  g.fra = g.til;
+  g.til = w[3] || null;
+  g.trin = distanceBetween(g.x, g.z, g.tx, g.tz);
   if (g.bd && g.bd !== f) {
     g.bd.rode++;
     g.mood = Math.min(100, g.mood + 1.5);
@@ -259,7 +294,7 @@ function linkPistes() {
     )
     .concat(
       state.lifts.map((lift) => lift.type + lift.a + lift.b),
-      state.paths.map((path) => path.t + path.pts),
+      state.paths.map((path) => path.t + path.pts + (path.kryds || '')),
       lastPadKey,
     )
     .join();

@@ -79,6 +79,9 @@ function snowBesideStreets(x, z) {
       continue;
     }
     for (const q of street.s) {
+      if (crossingAt(street, q.d)) {
+        continue;
+      }
       distance = Math.min(distance, Math.hypot(q.x - x, q.z - z) - halfWidth);
     }
   }

@@ -279,11 +279,13 @@ function addDetours(g, x, z) {
   }
   const W0 = [...(g.way || []), [x, z]];
   const o = [];
-  let p = [g.x, g.z];
+  let p = [g.x, g.z, null, g.til];
   let n = 0;
   for (const w of W0) {
-    if (!w[2] && !isWalkClear(...p, w[0], w[1])) {
-      const D1 = findDetour(...p, w[0], w[1]);
+    // På en bro eller i en tunnel er husene ikke i vejen
+    const isOverOrUnder = p[3] && w[3] && p[3].path === w[3].path && (p[3].op || w[3].op);
+    if (!w[2] && !isOverOrUnder && !isWalkClear(p[0], p[1], w[0], w[1])) {
+      const D1 = findDetour(p[0], p[1], w[0], w[1]);
       if (D1.length) {
         o.push(...D1);
         n++;
@@ -332,12 +334,20 @@ function snapPathToPlatform(t) {
 
 // Sender en gæst til fods hen til et sted og husker, hvad der skal ske bagefter.
 function walkTo(g, x, z, then) {
+  // Er gæsten midt på en bro, skal den gå færdig over den
+  const from =
+    g.st === 'walk' && g.til?.op && streetNodes[g.til.i]?.info === g.til ? g.til : null;
+  const ground = g.y - (g.st === 'walk' ? g.haev || 0 : 0);
   g.st = 'walk';
   g.skub = false;
   g.bd = null;
-  g.way = Math.abs(heightAt(x, z) - g.y) < 5 ? findWalkRoute(g.x, g.z, x, z) : null;
+  g.way = from || Math.abs(heightAt(x, z) - ground) < 12 ? findWalkRoute(g.x, g.z, x, z, from) : null;
+  if (!from || !g.way) {
+    g.fra = g.til = null;
+    g.haev = 0;
+  }
   g.sti = !!g.way;
-  if (Math.abs(heightAt(x, z) - g.y) < 12 && distanceBetween(g.x, g.z, x, z) < 230) {
+  if (Math.abs(heightAt(x, z) - ground) < 12 && distanceBetween(g.x, g.z, x, z) < 230) {
     updateBlockedCells();
     [x, z] = nearestFreeSpot(x, z);
     addDetours(g, x, z);

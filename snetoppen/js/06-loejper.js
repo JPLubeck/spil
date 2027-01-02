@@ -106,7 +106,7 @@ function stripMesh(
   rows,
   material,
   drawOrder,
-  { uv = [2.2, 5], mask, fade = true, col: colorFor } = {},
+  { uv = [2.2, 5], mask, fade = true, col: colorFor, top = (q, x, z) => heightAt(x, z) } = {},
 ) {
   const positions = [];
   const textureCoords = [];
@@ -120,7 +120,7 @@ function stripMesh(
     row.forEach(([sideOffset, rowHeight, opacity]) => {
       const x = q.x - q.tz * sideOffset;
       const z = q.z + q.tx * sideOffset;
-      positions.push(x, heightAt(x, z) + heightOffset + rowHeight * e, z);
+      positions.push(x, top(q, x, z) + heightOffset + rowHeight * e, z);
       textureCoords.push(sideOffset / uv[0], q.d / uv[1]);
       colors.push(...pointColor, opacity * (mask ? mask(x, z, q) : clamp(e * 1.5)));
     });

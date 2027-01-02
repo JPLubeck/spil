@@ -499,7 +499,7 @@ const pisteCost = (s) => Math.round((s.len * 160) / 500) * 500;
 const resaleValue = (o) => (o.kind === 'vej' ? pathCost(o) * 0.5 : (priceOf(o) + upgradeTotal(o)) * 0.5);
 
 // Prisen på en vej efter type og længde.
-const pathCost = (p) => Math.round((p.len * PATH_TYPES[p.t].per) / 100) * 100;
+const pathCost = (p) => Math.round((p.len * PATH_TYPES[p.t].per + crossingsCost(p)) / 100) * 100;
 
 // Byg en lift om (ny type, nyt udstyr eller ny placering) uden at miste navn og historik
 // Bygger en lift om, uden at navn og historik går tabt.

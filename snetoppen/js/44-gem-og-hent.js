@@ -119,6 +119,7 @@ const packGame = () => {
       t: p.t,
       sne: p.sne || 0,
       rec: p.rec || 0,
+      kryds: p.kryds || '',
       pts: p.pts.map((q) => ({ x: q[0], z: q[1] })),
     })),
     pistes: state.pistes.map(packPiste),
@@ -301,7 +302,7 @@ function loadGame(slot, o) {
       addStartingPaths();
     }
     (savedCopy.paths || []).forEach((p) =>
-      addPath({ t: p.t, sne: p.sne, rec: p.rec, pts: p.pts.map((q) => [q.x, q.z]) }),
+      addPath({ t: p.t, sne: p.sne, rec: p.rec, kryds: p.kryds, pts: p.pts.map((q) => [q.x, q.z]) }),
     );
     // Snekanoner fra før hører nu til den nærmeste løjpe
     let refund = 0;
