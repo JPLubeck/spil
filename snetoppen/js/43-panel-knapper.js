@@ -72,6 +72,7 @@ function openSheet(k, o) {
   sheet = k;
   if (!same || k === 'obj') {
     helpOpen = false;
+    snowHelpOpen = false;
   }
   byId('sheet').hidden = false;
   byId('dock').hidden = true;

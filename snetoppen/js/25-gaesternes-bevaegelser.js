@@ -40,7 +40,7 @@ function queuePosition(l, i) {
 // Fælles plads til det punkt på en løjpe, vej eller lift, der lige er slået op.
 const curvePoint = {};
 
-// Glider væk fra liften: ligeud ned ad rampen, mens farten langsomt stiger, og til sidst ud på løjpen.
+// Glider væk fra liften: et kort stykke ligeud ned ad rampen, og så i et blødt sving ud på løjpen.
 function glideOffLift(guest, lift, dt) {
   guest.vis = true;
   const along = (guest.x - lift.a[0]) * lift.dx + (guest.z - lift.a[1]) * lift.dz;
@@ -57,8 +57,145 @@ function glideOffLift(guest, lift, dt) {
   const heading = lift.yaw + Math.atan2(nextAcross - across, Math.max(0.01, nextAlong - along));
   guest.yaw = heading;
   if (nextAlong >= lift.len + lift.w + guest.oe) {
+    const v = guest.ov;
     guest.ov = 0;
     chooseRun(guest, lift);
+    if (guest.st === 'ski' && guest.d === 0) {
+      startTurn(guest, lift, v, heading);
+    }
+  }
+}
+
+// Et punkt på den bløde bue gennem fire punkter. u går fra 0 til 1.
+const arcAt = (p, u, axis) => {
+  const w = 1 - u;
+  return (
+    w * w * w * p[0][axis] + 3 * w * w * u * p[1][axis] + 3 * w * u * u * p[2][axis] + u * u * u * p[3][axis]
+  );
+};
+
+// Buen mellem to steder, der hver har en retning. size er, hvor langt den følger retningen.
+const arcBetween = (from, to, size) => [
+  [from[0], from[1]],
+  [from[0] + from[2] * size, from[1] + from[3] * size],
+  [to[0] - to[2] * size, to[1] - to[3] * size],
+  [to[0], to[1]],
+];
+
+// Lægger en blød bue fra liften ud på løjpen uden om stationen, så gæsten holder farten og ikke vender på stedet.
+function startTurn(guest, lift, v, heading) {
+  const trail = guest.piste;
+  const [topX, topZ] = lift.b;
+  const clearance = lift.w + 1.4;
+  const { hut } = lift;
+  const [hutX, hutZ] = hut ? liftSpot(lift, lift.len + hut.along, hut.across) : [1e9, 1e9];
+  // Nogle løjper begynder over liften og går ned forbi den. Så kommer gæsten først ind på løjpen efter stationen
+  const furthest = Math.min(24, trail.len * 0.4);
+  let d = Math.min(3, furthest);
+  for (let q = 0; q < furthest; q++) {
+    pointOnPiste(trail, q, curvePoint);
+    if (
+      distanceBetween(curvePoint.x, curvePoint.z, topX, topZ) < clearance + 2.2 ||
+      distanceBetween(curvePoint.x, curvePoint.z, hutX, hutZ) < 7
+    ) {
+      d = Math.max(d, q + 1);
+    }
+  }
+  pointOnPiste(trail, d, curvePoint);
+  // De, der sad ved siden af hinanden, bliver ved siden af hinanden
+  const across = (guest.x - lift.a[0]) * lift.dz - (guest.z - lift.a[1]) * lift.dx;
+  const room = Math.max(0, trail.w / 2 - 1);
+  const side = clamp(-(across + lift.w) * 0.9 + randomRange(-0.4, 0.4), -room, room);
+  const endX = curvePoint.x - curvePoint.tz * side;
+  const endZ = curvePoint.z + curvePoint.tx * side;
+  const reach = distanceBetween(guest.x, guest.z, endX, endZ);
+  const start = [guest.x, guest.z, Math.sin(heading), Math.cos(heading)];
+  const end = [endX, endZ, curvePoint.tx, curvePoint.tz];
+  let arcs = [arcBetween(start, end, reach * 0.35)];
+  let nearest = 1e9;
+  let highest = 0;
+  for (let u = 0.1; u < 1; u += 0.1) {
+    const x = arcAt(arcs[0], u, 0);
+    const z = arcAt(arcs[0], u, 1);
+    nearest = Math.min(
+      nearest,
+      distanceBetween(x, z, topX, topZ),
+      distanceBetween(x, z, hutX, hutZ) - 2.3 + clearance,
+    );
+    highest = Math.max(highest, (x - guest.x) * lift.dx + (z - guest.z) * lift.dz);
+  }
+  const endAlong = (endX - topX) * lift.dx + (endZ - topZ) * lift.dz;
+  if (endAlong < clearance && (nearest < clearance || highest > 3)) {
+    // Løjpen går ned forbi liften. Så vender gæsten tæt rundt om hjulet eller lige ud til siden
+    const startAlong = (guest.x - topX) * lift.dx + (guest.z - topZ) * lift.dz;
+    const endAcross = (endX - topX) * lift.dz - (endZ - topZ) * lift.dx;
+    const way = endAcross > across ? 1 : -1;
+    const passesHut = way > 0 && hut && endAlong < hut.along + 2;
+    const turnAlong = Math.max(startAlong + 1.4, clearance + 0.3, passesHut ? hut.along + 2.6 : 0) + Math.abs(side) * 0.3;
+    const turnAcross = way > 0 ? Math.max(across + 1.4, Math.min(0, endAcross - 1)) : across - 1.8;
+    const stops = [
+      start,
+      [...liftSpot(lift, lift.len + turnAlong, turnAcross), lift.dz * way, -lift.dx * way],
+    ];
+    if (passesHut && endAcross > 0 && endAcross < hut.across + 4) {
+      // Uden om huset og nedad på den anden side af det
+      stops[1] = [...liftSpot(lift, lift.len + turnAlong, hut.across - 0.5), lift.dz, -lift.dx];
+      stops.push([
+        ...liftSpot(lift, lift.len + hut.along - 0.6, hut.across + 2.6 + Math.abs(side) * 0.3),
+        -lift.dx,
+        -lift.dz,
+      ]);
+    }
+    stops.push(end);
+    arcs = stops
+      .slice(1)
+      .map((to, i) =>
+        arcBetween(stops[i], to, distanceBetween(stops[i][0], stops[i][1], to[0], to[1]) * 0.38),
+      );
+  }
+  guest.turn = { arcs, u: 0, lift };
+  guest.d = d;
+  guest.x0 = endX - curvePoint.x;
+  guest.z0 = endZ - curvePoint.z;
+  guest.v = v;
+  // Steder, hvor gæsten sætter sig eller falder, regnes fra enden af svinget
+  guest.plop = guest.plop && guest.plop + d;
+  guest.fall = guest.fall && Math.max(guest.fall, d + 4);
+}
+
+// Kører gæsten gennem svinget fra liften til løjpen.
+function followTurn(guest, dt) {
+  const { arcs, lift } = guest.turn;
+  const arc = arcs[0];
+  const { x, z } = guest;
+  guest.v = lerp(guest.v, guest.sk ? 6.2 : 4.6, clamp(dt * 0.8));
+  // Hvor langt et lille skridt på buen er lige her
+  const ahead = Math.min(1, guest.turn.u + 0.02);
+  const before = ahead - 0.02;
+  const pace = Math.hypot(
+    arcAt(arc, ahead, 0) - arcAt(arc, before, 0),
+    arcAt(arc, ahead, 1) - arcAt(arc, before, 1),
+  );
+  guest.turn.u = Math.min(1, guest.turn.u + (0.02 * guest.v * dt) / Math.max(0.02, pace));
+  guest.x = arcAt(arc, guest.turn.u, 0);
+  guest.z = arcAt(arc, guest.turn.u, 1);
+  const along = (guest.x - lift.a[0]) * lift.dx + (guest.z - lift.a[1]) * lift.dz;
+  const across = (guest.x - lift.a[0]) * lift.dz - (guest.z - lift.a[1]) * lift.dx;
+  const ground = Math.max(heightAt(guest.x, guest.z) + 0.24, rampHeightAt(lift, along, across) + 0.06);
+  guest.y = Math.max(ground, lerp(guest.y, ground, clamp(dt * 6)));
+  if (distanceBetween(x, z, guest.x, guest.z) > 1e-4) {
+    const yaw = Math.atan2(guest.x - x, guest.z - z);
+    const change = Math.atan2(Math.sin(yaw - guest.yaw), Math.cos(yaw - guest.yaw));
+    guest.yaw = yaw;
+    // Læner sig ind i svinget
+    guest.lean = lerp(guest.lean || 0, clamp(-change / Math.max(dt, 0.001) / 6, -0.3, 0.3), clamp(dt * 5));
+  }
+  if (guest.turn.u >= 1) {
+    guest.turn.u = 0;
+    arcs.shift();
+    if (!arcs.length) {
+      guest.turn = null;
+    }
   }
 }
 
@@ -254,6 +391,8 @@ function updateGuest(guest, dt) {
         );
       }
     }
+  } else if (guest.st === 'ski' && guest.turn) {
+    followTurn(guest, dt);
   } else if (guest.st === 'ski') {
     const trail = guest.piste;
     const style = trail.t || trail.mtb ? null : SKI_STYLES[skiStyleOf(guest)];
@@ -473,6 +612,9 @@ function updateGuest(guest, dt) {
       }
       if (trail.q < 30) {
         gripe(guest, 'sne', 6);
+        if (guest.vip) {
+          recordWornPiste(trail);
+        }
       } else if (trail.diff < guest.sk - 1 && !trail.up.park && !trail.t) {
         gripe(guest, 'let', 5);
       } else if (Math.random() < 0.4) {

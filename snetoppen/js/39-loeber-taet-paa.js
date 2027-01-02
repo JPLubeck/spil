@@ -720,8 +720,14 @@ function selfPosition(raceData, player) {
   curvePoint.z = smoothPoint.z;
   curvePoint.tx = smoothPoint.tx;
   curvePoint.tz = smoothPoint.tz;
-  const x = curvePoint.x - curvePoint.tz * player.o;
-  const z = curvePoint.z + curvePoint.tx * player.o;
+  let x = curvePoint.x - curvePoint.tz * player.o;
+  let z = curvePoint.z + curvePoint.tx * player.o;
+  if (player.rail) {
+    const spot = railPoint(player.rail, x, z);
+    const near = spot.near * clamp(1 - Math.abs(player.o - player.rail.o));
+    x = lerp(x, spot.x, near);
+    z = lerp(z, spot.z, near);
+  }
   let y = pisteSurfaceHeight(raceData.p, x, z, player.o) + 0.03;
   const bump = mogulHeight(raceData.p, player.d, player.o);
   if (!(player.air > 0)) {
@@ -936,10 +942,11 @@ drawRace = () => {
       const ahead = P.onJump ? 0 : 1.1;
       q.pt = lerp(
         q.pt ?? 0,
-        L ? -0.1 : -Math.atan((h(ahead, 0) - h(-1.1, 0)) / (ahead + 1.1)),
+        // På tværs af en rail er der luft foran og bagved, så dér holdes skiene vandret
+        q.rail ? 0 : L ? -0.1 : -Math.atan((h(ahead, 0) - h(-1.1, 0)) / (ahead + 1.1)),
         P.onJump ? 0.5 : 0.25,
       );
-      q.rl = lerp(q.rl ?? 0, L ? 0 : -Math.atan((h(0, 0.6) - h(0, -0.6)) / 1.2) * 0.7, 0.25);
+      q.rl = lerp(q.rl ?? 0, L || q.rail ? 0 : -Math.atan((h(0, 0.6) - h(0, -0.6)) / 1.2) * 0.7, 0.25);
       q.la = lerp(q.la ?? 0, q.a * 0.62, 0.3);
       if (!q.kl && !L) {
         P.y += Math.abs(Math.sin(q.la)) * 0.36;

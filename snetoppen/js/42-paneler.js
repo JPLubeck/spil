@@ -678,7 +678,8 @@ const SHEETS = {
                 : famousGuest.p >= 2.5
                   ? 'Godt, men ikke fantastisk'
                   : 'Det bliver ikke her igen') +
-            `</b>${famousGuest.K.map((q) => VIP_WISHES[q.k][q.ok ? 'god' : 'skidt']).join(' ')}</blockquote>`) +
+            `</b>${famousGuest.K.map((q) => reviewLine(famousGuest, q)).join(' ')}</blockquote>`) +
+          reviewSnowHelp(famousGuest) +
           infoLine(
             'Gæster de næste tre dage',
             Math.abs(state.hype.a - 1) < 0.005
@@ -1648,6 +1649,7 @@ const SHEETS = {
             : '') +
           infoLine(o.mtb ? 'Rutens tilstand' : 'Sneens tilstand', formatNumber(o.q) + ' %') +
           progressBar(o.q) +
+          pisteSnowHelp(o) +
           (o.open
             ? ''
             : '<p class="low" style="margin-top:8px">Den starter hverken ved en lift eller på en åben løjpe, så ingen bruger den</p>') +

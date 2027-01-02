@@ -7,6 +7,9 @@
 // Husker, om forklaringen er foldet ud i det åbne panel.
 let helpOpen = false;
 
+// Husker, om forklaringen om slidt sne er foldet ud.
+let snowHelpOpen = false;
+
 // Teksterne bag spørgsmålstegnene.
 const HELP_TEXTS = {
   garage: [
@@ -31,6 +34,7 @@ const HELP_TEXTS = {
   piste: [
     '<b>Farven</b> viser, hvor stejl løjpen er: grøn er lettest, så blå, rød og sort.',
     '<b>Sneens tilstand:</b> 100 % er helt glat. Gæsterne slider løjpen om dagen, og pistemaskinerne gør den glat om natten. Under 30 % brokker gæsterne sig.',
+    '<b>Det hjælper på slidt sne:</b> Pistemaskinerne gør løjpen helt glat på en nat, hvis de når den. Snekanoner giver ny sne hver nat, så ét trin får tit en slidt løjpe op igen på få dage. En bredere løjpe slides langsommere, og snevejr hjælper også.',
     '<b>Gæsternes bedømmelse</b> bliver bedst, når sneen er god, og løjpen passer til det, gæsten kan.',
     '<b>Lavinerisiko:</b> Er der en stejl side ovenover, kan en lavine lukke løjpen. Et lavinehegn holder den åben.',
     '<b>Lys til aftenski</b> virker kun, når liften også har lys.',
@@ -93,6 +97,11 @@ const HELP_TEXTS = {
     '<b>Hvornår skal jeg købe?</b> Reklame virker bedst, når dit omdømme er godt. Ellers bliver de nye gæster lettere skuffede.',
     '<b>Den samme reklame igen</b> virker kun halvt, hvis folk lige har set den.',
   ],
+  vip: [
+    '<b>Kendte gæster</b> har nogle ønsker. Jo flere du opfylder, jo flere stjerner giver de i anmeldelsen.',
+    '<b>Efter en god anmeldelse</b> kommer der flere gæster i tre dage. Efter en dårlig kommer der færre.',
+    '<b>God sne:</b> Kører gæsten på bare én løjpe, hvor sneens tilstand er under 30 %, er ønsket ikke opfyldt.',
+  ],
   trafik: [
     '<b>Plads til gæster på én gang</b> bliver større, når du bygger parkering, skitog eller låser nye områder op.',
     '<b>Bussen</b> kører altid. Biler kræver en p-plads tæt på landevejen.',
@@ -133,6 +142,95 @@ function helpBox() {
     : '';
 }
 
+// Under så mange procent er sneen så slidt, at panelet tilbyder en forklaring.
+const WORN_SNOW = 50;
+
+// Siger, hvorfor sneen på en løjpe er slidt, og hvad der hjælper på netop den.
+function snowAdvice(piste) {
+  const why = [];
+  const help = [];
+  const wasGroomed = state.prepG?.[piste.name] >= state.day;
+  if (!ownedGroomers()) {
+    why.push('Du har ingen pistemaskiner til at køre den glat.');
+    help.push('Byg en garage. Den første pistemaskine følger med.');
+  } else if (wasGroomed) {
+    why.push(`Den er kørt glat, men gæsterne har slidt den igen. Ture i dag: ${formatNumber(piste.rode)}.`);
+    help.push('Byg en løjpe mere i nærheden, så gæsterne fordeler sig.');
+  } else if (state.prepG) {
+    why.push('Pistemaskinerne nåede den ikke sidste nat, og gæsterne slider den hver dag.');
+    const pisteLength = state.pistes.reduce((a, p) => a + p.len, 0) * 10;
+    const nightLength = groomingRate() * 140;
+    if (staffNeeded().prep > state.staff.prep || pisteLength - nightLength >= 50) {
+      help.push(groomingAdvice(pisteLength, nightLength).replace(/<[^>]+>/g, ''));
+    }
+    help.push('Sæt den øverst på listen over nattens løjper, så den bliver kørt først.');
+  }
+  if (state.snow < 35 && !piste.up.sne) {
+    why.push('Der er ikke ret meget sne på bjerget lige nu.');
+  }
+  if ((piste.up.sne || 0) < PISTE_UPGRADES.sne.max) {
+    help.push(
+      piste.up.sne
+        ? 'Flere snekanoner giver mere ny sne på løjpen hver nat.'
+        : 'Køb snekanoner til løjpen. De giver ny sne hver nat, så den tit er god igen på få dage.',
+    );
+  }
+  if ((piste.up.bred || 0) < PISTE_UPGRADES.bred.max) {
+    help.push('En bredere løjpe slides langsommere.');
+  }
+  return (
+    why.map((text) => `<p>${text}</p>`).join('') +
+    `<p><b>Det hjælper:</b></p><ul>${help.map((text) => `<li>${text}</li>`).join('')}</ul>`
+  );
+}
+
+// Knappen, der folder en forklaring om sneen ud, og selve forklaringen.
+const snowHelpBox = (label, content) =>
+  `<div class="act"><button data-forkl="sne" aria-expanded="${snowHelpOpen}"><i class="spm">?</i> ${label}</button></div>` +
+  (snowHelpOpen
+    ? `<div class="forkl">${content()}` +
+      (isSummerNow() || !ownedGroomers() ? '' : '<button data-open2="natten">Vælg nattens løjper</button>') +
+      '</div>'
+    : '');
+
+// Forklaringen i løjpens eget panel. Den vises kun, når sneen er slidt.
+const pisteSnowHelp = (piste) =>
+  piste.mtb || piste.q >= WORN_SNOW || isSummerNow()
+    ? ''
+    : snowHelpBox('Hvorfor er sneen slidt?', () => snowAdvice(piste));
+
+// Forklaringen under en anmeldelse, der klager over sneen: hvilke løjper det var, og hvad der hjælper.
+function reviewSnowHelp(vip) {
+  if (!vip.L?.ture || !vip.K.some((wish) => wish.k === 'sne' && !wish.ok)) {
+    return '';
+  }
+  return snowHelpBox('Hvorfor var løjperne slidte?', () => {
+    // Ældre anmeldelser husker ikke løjperne. Så vises dem, der er slidte nu
+    const remembered = Object.keys(vip.L.slidt || {});
+    const worn = state.pistes
+      .filter((p) => (remembered.length ? remembered.includes(p.name) : !p.mtb && p.q < WORN_SNOW))
+      .sort((a, b) => a.q - b.q)
+      .slice(0, 3);
+    listedPlaces = [...worn];
+    return (
+      '<p>Gæsten kørte på en løjpe, hvor sneens tilstand var under 30 %.</p>' +
+      worn
+        .map((p, i) => {
+          const then = vip.L.slidt?.[p.name];
+          return (
+            `<button data-go="${i}"><i class="dot d${p.ci}"></i>${p.name}: ` +
+            (then === undefined ? '' : `${then} % den dag, `) +
+            `${formatNumber(p.q)} % nu</button>`
+          );
+        })
+        .join('') +
+      (worn.length
+        ? (worn.length > 1 ? `<p><b>${worn[0].name}</b></p>` : '') + snowAdvice(worn[0])
+        : '<p>Løjperne er fine igen nu. Pistemaskiner nok og snekanoner holder dem sådan.</p>')
+    );
+  });
+}
+
 // Folder forklaringen ud eller ind.
 function toggleHelp() {
   helpOpen = !helpOpen;
@@ -143,7 +241,11 @@ function toggleHelp() {
 byId('sQ').onclick = toggleHelp;
 
 byId('sB').addEventListener('click', (e) => {
-  if (e.target.closest('[data-forkl]')) {
+  const button = e.target.closest('[data-forkl]');
+  if (button?.dataset.forkl === 'sne') {
+    snowHelpOpen = !snowHelpOpen;
+    renderSheet();
+  } else if (button) {
     toggleHelp();
   }
 });

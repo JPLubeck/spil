@@ -27,7 +27,7 @@ const DISCIPLINES = {
     hw: 2.1,
   },
   dh: { n: 'Styrtløb', i: 'Fuld fart. Sort løjpe', d: [3, 3], len: 85, gap: 19, amp: 0.45, hw: 2.7 },
-  fs: { n: 'Freestyle', i: 'Hop og trick i en funpark' },
+  fs: { n: 'Freestyle', i: 'Hop, rails og tricks i en funpark' },
   hop: { n: 'Skihop', i: 'Længst og flottest på skihoppet' },
   mo: { n: 'Pukkelpist', i: 'Dommerne giver point for sving, hop og fart. Kræver pukler på en løjpe' },
   xc: { n: 'Langrend', i: 'Alle starter samtidig på et langrendsspor' },

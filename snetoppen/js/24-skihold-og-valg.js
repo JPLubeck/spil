@@ -867,6 +867,7 @@ const isExpertRacer = (g) => skiStyleOf(g) === 'race' && g.sk === 3;
 // Lader gæsten køre ind på en løjpe og afgør på forhånd, om og hvor den falder.
 function enterRun(guest, run, startDistance, keepSpeed) {
   guest.st = 'ski';
+  guest.turn = null;
   guest.piste = run;
   guest.d = startDistance;
   if (!keepSpeed) {

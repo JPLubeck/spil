@@ -395,6 +395,7 @@ function racerPosition(raceData, racer) {
   const i = Math.min(referenceRun.tr.length - 1, ((racer.t / racer.T) * referenceRun.tr.length) | 0);
   let [d, o, a] = referenceRun.tr[i];
   const isFreestyle = raceData.ev.k === 'fs';
+  let rail = null;
   if (isFreestyle || raceData.ev.k === 'mo') {
     // Løberen skal ramme midten af hoppet og lande lige
     for (const k of raceData.gates) {
@@ -402,21 +403,40 @@ function racerPosition(raceData, racer) {
       o = lerp(o, k.o, near);
       a *= 1 - near;
     }
-    // Løberne kører uden om rails
+    // I freestyle glider løberne på rails. På pukkelpisten kører de uden om
     for (const k of raceData.p.rail || []) {
       const s = d - k.d;
       const near = clamp(Math.min(s + 7, RAIL_LENGTH + 7 - s) / 5);
+      if (isFreestyle) {
+        o = lerp(o, k.o, near);
+        a *= 1 - near;
+        if (near > 0) {
+          rail = k;
+        }
+        continue;
+      }
       const away = o === k.o ? -Math.sign(k.o) || 1 : Math.sign(o - k.o);
       o += away * Math.max(0, 2.1 - Math.abs(o - k.o)) * near;
     }
   }
   pointOnPiste(raceData.p, d, curvePoint);
-  const x = curvePoint.x - curvePoint.tz * o;
-  const z = curvePoint.z + curvePoint.tx * o;
+  let x = curvePoint.x - curvePoint.tz * o;
+  let z = curvePoint.z + curvePoint.tx * o;
+  const spot = rail && railPoint(rail, x, z);
+  if (spot) {
+    x = spot.x;
+    z = spot.z;
+  }
   let y = heightAt(x, z) + 0.25 + mogulHeight(raceData.p, d, o);
   let spinAngle = 0;
   let pitch = 0;
   let onJump = false;
+  if (spot?.near > 0) {
+    // Løberen drejer sig på tværs og glider hen over railen
+    y = Math.max(y, jumpTop(rail, x, z, true) + 0.12);
+    spinAngle = 1.57 * spot.near;
+    onJump = true;
+  }
   let inAir = false;
   if (isFreestyle || raceData.ev.k === 'mo') {
     for (const k of raceData.gates) {
@@ -461,6 +481,35 @@ function takeoffHeight(raceData, player, jump) {
   player.d = distance;
   player.air = isFlying;
   return clamp(edge.y - pisteSurfaceHeight(raceData.p, edge.x, edge.z, player.o), 0.3, 3.5);
+}
+
+// Lader ens egen løber glide på en rail, når man rammer den, og giver point, når man når hele vejen.
+function slideOnRail(piste, player, dt) {
+  if (player.air > 0) {
+    player.rail = null;
+    return;
+  }
+  const rail = (piste.rail || []).find(
+    (k) =>
+      player.d > k.d - RAIL_ENTRY &&
+      player.d < k.d + RAIL_LENGTH + RAIL_EXIT &&
+      (player.rail === k || (player.d < k.d + 1 && Math.abs(player.o - k.o) < 1)),
+  );
+  if (rail) {
+    if (!player.rail) {
+      Lyd.fx('sus', 1);
+    }
+    player.o = lerp(player.o, rail.o, clamp(dt * 8));
+    player.a = lerp(player.a, 0, clamp(dt * 8));
+  } else if (player.rail) {
+    player.pts += 80;
+    player.say = 'Flot rail!';
+    player.sayT = 1.5;
+    Lyd.fx('køb');
+  }
+  const leaving = rail && player.d > rail.d + RAIL_LENGTH;
+  player.rot = lerp(player.rot || 0, rail && !leaving ? 1.57 : 0, clamp(dt * 9));
+  player.rail = rail || null;
 }
 
 // Styrer ens egen tur på ski: styring, porte, hop, tricks, point og mål.
@@ -571,6 +620,9 @@ function stepSelf(dt) {
         Lyd.fx('køb');
       }
     }
+  }
+  if (raceData.ev.k === 'fs' || raceData.free) {
+    slideOnRail(raceData.p, player, dt);
   }
   if (player.air > 0) {
     player.rot = Math.min(player.spin, player.rot + dt * 9.5);

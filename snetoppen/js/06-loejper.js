@@ -555,6 +555,17 @@ function jumpTop(jump, x, z, ignoreSide) {
   return lerp(lerp(a, c, across), lerp(d, f, across), Math.min(1, 1 + along / jump.length));
 }
 
+// Det sted på railen, der er tættest på, og hvor meget løberen er oppe på den (0 til 1).
+function railPoint(rail, x, z) {
+  const along = (x - rail.x) * rail.tx + (z - rail.z) * rail.tz;
+  const near = clamp(Math.min(along + RAIL_ENTRY, RAIL_LENGTH + RAIL_EXIT - along) / RAIL_ENTRY);
+  return {
+    x: lerp(x, rail.x + rail.tx * along, near),
+    z: lerp(z, rail.z + rail.tz * along, near),
+    near,
+  };
+}
+
 // Det højeste af alle hop og rails på dette sted af løjpen.
 const parkTop = (piste, x, z) => {
   let top = -1e9;

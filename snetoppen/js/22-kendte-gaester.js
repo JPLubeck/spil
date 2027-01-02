@@ -556,6 +556,20 @@ const recordVipVisit = (g, b) => {
   }
 };
 
+// Noterer, hvilke slidte løjper den kendte gæst har kørt på, så anmeldelsen kan forklares.
+const recordWornPiste = (p) => {
+  const L = state.vip?.L;
+  if (L) {
+    L.slidt = { ...L.slidt, [p.name]: Math.round(p.q) };
+  }
+};
+
+// Linjen i anmeldelsen om et ønske. Kom gæsten aldrig ud at køre, skal sneen ikke have skylden.
+const reviewLine = (vip, wish) =>
+  !wish.ok && wish.k === 'sne' && vip.L?.ture === 0
+    ? 'Jeg nåede slet ikke ud på løjperne.'
+    : VIP_WISHES[wish.k][wish.ok ? 'god' : 'skidt'];
+
 // Noterer, hvilke løjper den kendte gæst har prøvet.
 const recordVipRun = (p) => {
   const L = state.vip?.L;

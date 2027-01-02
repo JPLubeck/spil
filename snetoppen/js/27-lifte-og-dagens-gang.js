@@ -95,7 +95,7 @@ function updateLift(lift, dt) {
       guest.st = 'off';
       guest.ov = 0;
       guest.ot = hasCabin(lift) ? -(k * 0.13 + (liftType.hold ? 0.3 : 0)) : 0;
-      guest.oe = hasCabin(lift) ? randomRange(4, 8) : randomRange(5.5, 7.5);
+      guest.oe = hasCabin(lift) ? randomRange(4, 8) : randomRange(0.6, 1.8);
       guest.ox =
         (liftType.hold ? (i ? 1 : -1) * lift.w : -lift.w) * (hasCabin(lift) ? randomRange(0.3, 1.3) : 1) +
         (hasCabin(lift) ? randomRange(-2, 2) : seatSideOffset(liftType, guest.seat) * 1.25);

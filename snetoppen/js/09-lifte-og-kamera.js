@@ -457,10 +457,14 @@ const dragBarGeometry = (n) =>
     }
   });
 
+// Hvor langt rampen går forbi hjulet, og hvor langt før hjulet den begynder.
+const RAMP_END = 5;
+const RAMP_START = 2.4;
+
 // Hvor højt rampen ved toppen er et sted på liften. Uden for rampen er svaret meget lavt.
 function rampHeightAt(lift, along, across) {
   const { ramp } = lift;
-  const u = (along - (lift.len - 2.4)) / (lift.w + 9.9);
+  const u = (along - (lift.len - RAMP_START)) / (lift.w + RAMP_END + RAMP_START);
   if (!ramp || u < 0 || u > 1 || Math.abs(across + lift.w) > ramp.halfWidth) {
     return -1e9;
   }
@@ -602,6 +606,7 @@ function makeLift(lift, otherLifts = []) {
   const liftType = liftTypeWithLook(lift);
   const kind = liftType.k;
   lift.ramp = null;
+  lift.hut = null;
   lift.lamper = [];
   const [ax, az] = lift.a;
   const [bx, bz] = lift.b;
@@ -1421,6 +1426,10 @@ function buildStation(
   if (kind !== 'gondola') {
     const x = halfTrack + carWidth / 2 + 2.3;
     const u = isBottom ? 1.5 : -0.5;
+    if (!isBottom) {
+      // Gæsterne skal svinge uden om huset
+      lift.hut = { across: x, along: -u };
+    }
     addBlock(2.3, 2.5, 2.3, x, -0.05, u, isBottom ? 0xf6efe2 : 0xf0b323, 0.12);
     addBlock(2.7, 0.4, 2.7, x, 2.45, u, SNOW, 0.18);
     for (const s of [-1, 1]) {
@@ -1493,14 +1502,14 @@ function buildStation(
       };
       // Ved en slæbelift står man på sneen, så der skal rampen ikke gå op
       const rampTop = floorLevel + (kind === 'drag' ? 0.2 : 0.62);
-      const rampEnd = -(halfTrack + 7.5);
+      const rampEnd = -(halfTrack + RAMP_END);
       const rampEndHeight = Math.min(rampTop - 0.05, heightAt(...groundPoint(rampEnd, -halfTrack)) + 0.12);
       lift.ramp = { top: rampTop, end: rampEndHeight, halfWidth: rampHalfWidth };
       for (let i = 0; i < 6; i++) {
         const q = i / 6;
         const s = (i + 1) / 6;
-        const u0 = lerp(2.4, rampEnd, q);
-        const u1 = lerp(2.4, rampEnd, s);
+        const u0 = lerp(RAMP_START, rampEnd, q);
+        const u1 = lerp(RAMP_START, rampEnd, s);
         const f = (v) => lerp(rampTop, rampEndHeight, Math.max(0, v - 0.2) / 0.8);
         const a = rampPoint(u0, -halfTrack - rampHalfWidth, f(q));
         const d = rampPoint(u0, -halfTrack + rampHalfWidth, f(q));

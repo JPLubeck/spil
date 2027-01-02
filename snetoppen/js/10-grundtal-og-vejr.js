@@ -343,7 +343,7 @@ const PISTE_UPGRADES = {
     max: 3,
     k: 110,
     i:
-      'Holder løjpen hvid i tøvejr. ' +
+      'Ny sne på løjpen hver nat, og den holder sig hvid i tøvejr. ' +
       'Trin 1 klarer almindeligt tø, trin 2 det meste af foråret og trin 3 det hele',
   },
   bred: { n: 'Bredere løjpe', max: 2, k: 100, i: '3 bredere trin for trin. Slides langsommere' },

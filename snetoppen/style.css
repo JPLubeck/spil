@@ -386,6 +386,34 @@ p {
   font-size: 15px;
   line-height: 1.4;
 }
+.forkl ul {
+  margin: 0 0 10px;
+  padding-left: 20px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.forkl li {
+  margin-bottom: 6px;
+}
+.spm {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: #1f6fd0;
+  color: #fff;
+  font-size: 15px;
+  font-style: normal;
+  font-weight: 800;
+}
+.forkl button + button {
+  margin-top: 6px;
+}
+.forkl button + p {
+  margin-top: 12px;
+}
 .forkl button {
   width: 100%;
   border-radius: 12px;
