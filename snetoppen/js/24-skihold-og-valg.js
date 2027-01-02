@@ -865,9 +865,6 @@ const skiStyleOf = (g) =>
             : 'race'
           : (g.sk === 3 ? EXPERT_STYLES : ADVANCED_STYLES)[g.id % 10];
 
-// Om gæsten er en ekspert, der kører som racer.
-const isExpertRacer = (g) => skiStyleOf(g) === 'race' && g.sk === 3;
-
 // Lader gæsten køre ind på en løjpe og afgør på forhånd, om og hvor den falder.
 function enterRun(guest, run, startDistance, keepSpeed) {
   guest.st = 'ski';

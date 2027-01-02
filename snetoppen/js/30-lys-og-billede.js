@@ -312,66 +312,62 @@ const isPaused = () => playing && !speed && !race?.mode;
 // Sekunder, der er gået i alt, også mens spillet er på pause.
 let realTime = 0;
 
-// Tegner hele billedet: sol, himmel, vejr, gæster, maskiner, advarsler og kamera.
-function draw(dt) {
-  const gameDt = isPaused() ? 0 : dt;
-  realTime += dt;
-  animationTime += gameDt;
-  moveWalkways(animationTime);
-  updateTunnelShade();
-  {
-    const st = byId('storm');
-    if (st._p !== !gameDt) {
-      st._p = !gameDt;
-      st.classList.toggle('pau', !gameDt);
-    }
-  }
+// Dagens lys lige nu: strength er 0 om natten og 1 midt på dagen, sunset er solnedgangens skær, og weather er mindre i gråvejr.
+const dayLight = { strength: 1, sunset: 0, weather: 1 };
+
+// Regner ud, hvor lyst det er efter klokken, årstiden og vejret.
+function measureDayLight() {
   const h = state.h;
-  const daylight = clamp((h - 6) / 1.4) * clamp(((summerMode ? 21.2 : 19.3) - h) / 1.9);
-  const sunsetGlow = clamp(1 - Math.abs(h - (summerMode ? 19 : 17)) / 2) + clamp(1 - Math.abs(h - 7.5) / 1.5);
-  const weatherLight =
+  dayLight.strength = clamp((h - 6) / 1.4) * clamp(((summerMode ? 21.2 : 19.3) - h) / 1.9);
+  dayLight.sunset = clamp(1 - Math.abs(h - (summerMode ? 19 : 17)) / 2) + clamp(1 - Math.abs(h - 7.5) / 1.5);
+  dayLight.weather =
     { sol: 1, sky: 0.72, sne: 0.6, blæst: 0.75, storm: 0.48, tø: 0.64, regn: 0.68 }[state.wx] || 0.8;
-  const sunAzimuth = lerp(-1.35, 0.95, clamp((h - 7) / 11)) - 0.15;
+}
+
+// Giver solen, himmellyset og tågen farve og styrke.
+function colorSunAndFog() {
   sun.intensity =
-    lerp(0.42, lerp(1.05, 3.25, clamp((weatherLight - 0.6) / 0.4)), Math.sqrt(daylight)) *
-    (1 - 0.3 * clamp(sunsetGlow) * daylight);
+    lerp(0.42, lerp(1.05, 3.25, clamp((dayLight.weather - 0.6) / 0.4)), Math.sqrt(dayLight.strength)) *
+    (1 - 0.3 * clamp(dayLight.sunset) * dayLight.strength);
   sun.color
     .setRGB(1, 0.9, 0.72)
-    .lerp(tempColorA.setRGB(1, 0.95, 0.9), 1 - weatherLight)
-    .lerp(tempColorA.setRGB(1, 0.5, 0.13), clamp(sunsetGlow * 1.3) * daylight)
-    .lerp(tempColorA.setRGB(0.35, 0.5, 1), 1 - daylight);
+    .lerp(tempColorA.setRGB(1, 0.95, 0.9), 1 - dayLight.weather)
+    .lerp(tempColorA.setRGB(1, 0.5, 0.13), clamp(dayLight.sunset * 1.3) * dayLight.strength)
+    .lerp(tempColorA.setRGB(0.35, 0.5, 1), 1 - dayLight.strength);
   skyLight.intensity = lerp(
     0.8,
-    lerp(2.35, 1.12 - 0.42 * clamp(sunsetGlow), clamp((weatherLight - 0.6) / 0.4)),
-    daylight,
+    lerp(2.35, 1.12 - 0.42 * clamp(dayLight.sunset), clamp((dayLight.weather - 0.6) / 0.4)),
+    dayLight.strength,
   );
   skyLight.color
     .setRGB(0.44, 0.67, 1)
-    .lerp(tempColorA.setRGB(0.84, 0.91, 1), clamp((1 - weatherLight) * 2))
-    .lerp(tempColorA.setRGB(0.2, 0.3, 0.75), 1 - daylight);
+    .lerp(tempColorA.setRGB(0.84, 0.91, 1), clamp((1 - dayLight.weather) * 2))
+    .lerp(tempColorA.setRGB(0.2, 0.3, 0.75), 1 - dayLight.strength);
   skyLight.groundColor.setRGB(0.5, 0.6, 0.8);
   tempColorA
     .set(0xc6e0f4)
-    .lerp(tempColorB.set(0xcfd9e2), clamp((1 - weatherLight) * 2))
-    .lerp(tempColorB.set(0xffc08c), clamp(sunsetGlow) * 0.7 * Math.sqrt(daylight))
-    .lerp(tempColorB.set(0x1b2a55), 1 - daylight);
+    .lerp(tempColorB.set(0xcfd9e2), clamp((1 - dayLight.weather) * 2))
+    .lerp(tempColorB.set(0xffc08c), clamp(dayLight.sunset) * 0.7 * Math.sqrt(dayLight.strength))
+    .lerp(tempColorB.set(0x1b2a55), 1 - dayLight.strength);
   scene.fog.color.copy(tempColorA);
   scene.background.copy(tempColorA);
   sky.material.uniforms.a.value.copy(tempColorA);
-  {
-    const u = sky.material.uniforms;
-    u.s.value.copy(sun.position).sub(sun.target.position).normalize();
-    if (sunsetGlow > 0 && daylight > 0) {
-      u.s.value.y *= 1 - 0.72 * clamp(sunsetGlow);
-    }
-    u.s.value.normalize();
-    u.sc.value.copy(sun.color);
-    u.n.value = 1 - daylight;
-    u.t.value = animationTime;
-    u.k.value = state.wx === 'sol' ? 0.4 : weatherLight < 0.7 ? 0.95 : 0.68;
-    u.f.value = daylight * clamp((weatherLight - 0.5) * 2);
-    LIGHT_MAP.n.value = clamp((1 - daylight) * 1.3 - 0.12);
+}
+
+// Farver himlen og lyset fra lamper og vinduer.
+function colorSky() {
+  const u = sky.material.uniforms;
+  u.s.value.copy(sun.position).sub(sun.target.position).normalize();
+  if (dayLight.sunset > 0 && dayLight.strength > 0) {
+    u.s.value.y *= 1 - 0.72 * clamp(dayLight.sunset);
   }
+  u.s.value.normalize();
+  u.sc.value.copy(sun.color);
+  u.n.value = 1 - dayLight.strength;
+  u.t.value = animationTime;
+  u.k.value = state.wx === 'sol' ? 0.4 : dayLight.weather < 0.7 ? 0.95 : 0.68;
+  u.f.value = dayLight.strength * clamp((dayLight.weather - 0.5) * 2);
+  LIGHT_MAP.n.value = clamp((1 - dayLight.strength) * 1.3 - 0.12);
   updateLightMap();
   if (halo) {
     halo.visible = LIGHT_MAP.n.value > 0.02 && qualityMode !== 'lav';
@@ -379,10 +375,15 @@ function draw(dt) {
   }
   sky.material.uniforms.b.value
     .set(0x3f8bd8)
-    .lerp(tempColorB.set(0xa9bccb), clamp((1 - weatherLight) * 2))
-    .lerp(tempColorB.set(0x0a1230), 1 - daylight);
+    .lerp(tempColorB.set(0xa9bccb), clamp((1 - dayLight.weather) * 2))
+    .lerp(tempColorB.set(0x0a1230), 1 - dayLight.strength);
   scene.userData.fogFar = state.wx === 'storm' ? 165 : isSnowing() ? 230 : 420;
-  windowMaterial.color.set(0x5f7f9b).lerp(tempColorA.set(0xffcf6b), clamp((1 - daylight) * 1.4));
+  windowMaterial.color.set(0x5f7f9b).lerp(tempColorA.set(0xffcf6b), clamp((1 - dayLight.strength) * 1.4));
+}
+
+// Flytter solen og skyggerne med kameraet.
+function moveSunShadow() {
+  const sunAzimuth = lerp(-1.35, 0.95, clamp((state.h - 7) / 11)) - 0.15;
   sun.shadow.radius = race?.self ? 2.2 : lerp(2.2, 1.3, clamp((cameraView.dist - 60) / 160));
   const shadowSize = race?.self ? 24 : clamp(cameraView.dist * 0.75, 40, 240);
   const shadowX = Math.round(cameraView.x / 2) * 2;
@@ -390,7 +391,7 @@ function draw(dt) {
   sun.target.position.set(shadowX, cameraView.y, shadowZ - shadowSize * 0.15);
   sun.position.set(
     shadowX + Math.sin(sunAzimuth) * 190,
-    cameraView.y + (82 + 58 * daylight) * (1 - 0.42 * clamp(sunsetGlow)),
+    cameraView.y + (82 + 58 * dayLight.strength) * (1 - 0.42 * clamp(dayLight.sunset)),
     shadowZ + 70,
   );
   const shadowCam = sun.shadow.camera;
@@ -403,13 +404,265 @@ function draw(dt) {
     shadowCam.far = 520;
     shadowCam.updateProjectionMatrix();
   }
-  for (const l of state.lifts) {
-    drawLift(l);
+}
+
+// Hvad der gælder for den gæst, der bliver tegnet lige nu. Genbruges, så der ikke laves nyt for hver gæst.
+// onSkis = har udstyret på, hasGear = har udstyret med, walksOnSkis = går på ski, onSled = på kælk, waits = er ved en lift.
+const guestLook = {
+  liftKind: '',
+  onSled: false,
+  waits: false,
+  hasGear: false,
+  walksOnSkis: false,
+  onSkis: false,
+  onSnowboard: false,
+  lyingDown: false,
+};
+
+// Finder ud af, om gæsten har udstyr på, sidder på kælk eller venter ved en lift.
+function readGuestLook(g, bareGround) {
+  const st = g.st;
+  const liftKind = g.lift && LIFT_TYPES[g.lift.type].k;
+  const onSled = st === 'ski' && g.piste?.t;
+  const waits = st === 'board' || st === 'off' || st === 'queue';
+  const hasGear =
+    g.gear &&
+    !onSled &&
+    (g.out ||
+      (state.h > 7.4 && state.h < 17.4) ||
+      (state.h < 20.4 && state.h > 12 && (g.nat || (g.eve?.d === state.day && g.eve.v))));
+  const walksOnSkis =
+    hasGear &&
+    !bareGround &&
+    !g.xc &&
+    (st === 'walk' || st === 'idle') &&
+    (g.y - (st === 'walk' ? g.haev || 0 : 0) > 4.5 || ((g.skub || g.bd) && st === 'walk'));
+  const onSkis =
+    walksOnSkis ||
+    (st === 'off' && hasGear) ||
+    st === 'xc' ||
+    st === 'pud' ||
+    st === 'stop' ||
+    st === 'klasse' ||
+    st === 'lær' ||
+    (g.staff && !g.lift) ||
+    st === 'plop' ||
+    st === 'ski' ||
+    st === 'ride' ||
+    g.glide ||
+    (waits && liftKind && !hasCabin(g.lift)) ||
+    st === 'down';
+  guestLook.liftKind = liftKind;
+  guestLook.onSled = onSled;
+  guestLook.waits = waits;
+  guestLook.hasGear = hasGear;
+  guestLook.walksOnSkis = walksOnSkis;
+  guestLook.onSkis = onSkis;
+  guestLook.onSnowboard = g.br && g.age > 9 && !g.xc;
+  guestLook.lyingDown = st === 'down' || st === 'sled';
+}
+
+// Stillingen for en gæst, der kører ned ad en løjpe eller glider.
+function slidingPose(g) {
+  const isSkiing = g.st === 'ski';
+  const wobbles = g.sk === 0 && g.va;
+  if (guestLook.onSled) {
+    return 'sit';
   }
+  if (isSkiing && g.flyver) {
+    return 'grab';
+  }
+  if (isSkiing && g.sk > 1 && !(g.puk && g.piste?.up.puk)) {
+    return poseForStyle(g, guestLook.onSnowboard);
+  }
+  if (guestLook.onSnowboard) {
+    return wobbles ? 'vakl' : g.sk === 3 ? 'carv' : 'ski';
+  }
+  if (g.sk === 0) {
+    return wobbles && isSkiing ? 'vakl' : 'plow';
+  }
+  if (g.sk === 1) {
+    return isSkiing && Math.abs(g.sv || 0) > 0.78 ? 'plow' : 'ski';
+  }
+  return g.sk === 3 ? 'carv' : 'ski';
+}
+
+// Stillingen for en gæst på langrendssporet.
+function trackPose(g) {
+  if (g.v < 0.2) {
+    return 'stand';
+  }
+  if (g.xs > 0.06) {
+    return 'tuck';
+  }
+  return (animationTime * (1.7 + g.sk * 0.35) + g.off) % 1 < 0.5 ? 'xcA' : 'xcB';
+}
+
+// Stillingen for en gæst på et skihold.
+function lessonPose(g) {
+  if (g.v < 0.2) {
+    return 'stand';
+  }
+  if (g.staff) {
+    return 'ski';
+  }
+  return g.va ? 'vakl' : guestLook.onSnowboard ? 'ski' : 'plow';
+}
+
+// Vælger den stilling, gæsten skal tegnes i.
+function guestPose(g) {
+  const { liftKind, onSnowboard, walksOnSkis, onSkis, lyingDown } = guestLook;
+  const st = g.st;
+  if (walksOnSkis && st === 'walk' && !g.glide && !onSnowboard) {
+    return (animationTime * 1.5 + g.off) % 1 < 0.5 ? 'xcA' : 'xcB';
+  }
+  if (st === 'klasse' || st === 'stop') {
+    return 'stand';
+  }
+  if (st === 'pud') {
+    return g.sk > 1 ? 'carv' : 'ski';
+  }
+  if (st === 'lær') {
+    return lessonPose(g);
+  }
+  if (st === 'plop') {
+    return 'sid';
+  }
+  if (st === 'xc') {
+    return trackPose(g);
+  }
+  if (lyingDown) {
+    return 'stand';
+  }
+  if (st === 'ride') {
+    return liftKind === 'chair' ? 'sit' : liftKind === 'drag' ? 'traek' : 'stand';
+  }
+  if (st === 'off' && onSkis) {
+    return 'glid';
+  }
+  return st === 'ski' || g.glide ? slidingPose(g) : 'stand';
+}
+
+// Lægger gæstens sted, drejning og størrelse i dummyObject.
+function placeGuestFigure(g) {
+  const { onSled, waits, walksOnSkis, onSkis, lyingDown } = guestLook;
+  const st = g.st;
+  const walkBounce =
+    ((st === 'walk' && !walksOnSkis && !g.bd) || (waits && !onSkis)) && !g.glide
+      ? Math.abs(Math.sin(animationTime * 9 + g.off)) * 0.12
+      : 0;
+  dummyObject.position.set(g.x, g.y + walkBounce + (onSkis ? 0.05 : 0.02) + (onSled ? 0.05 : 0), g.z);
+  const tilt = st === 'ski' ? g.pit || 0 : 0;
+  dummyObject.rotation.order = tilt ? 'YXZ' : 'XYZ';
+  dummyObject.rotation.set(
+    tilt,
+    g.yaw,
+    lyingDown ? 1.45 : st === 'ski' || st === 'pud' || st === 'lær' ? g.lean || 0 : 0,
+  );
+  dummyObject.scale.setScalar(g.sc);
+  dummyObject.updateMatrix();
+  dummyObject.rotation.order = 'XYZ';
+}
+
+// Jakkens farve. styleJacket er farven fra gæstens måde at stå på ski.
+function jacketColor(g, styleJacket) {
+  if (g.staff) {
+    return STAFF_JACKET_COLOR;
+  }
+  if (summerMode) {
+    return g.col;
+  }
+  if (g.xc) {
+    return g.neo;
+  }
+  return g.ty === 'rig' ? COLOR_GOLD : g.ty === 'våge' ? DAREDEVIL_JACKET_COLOR : styleJacket || g.col;
+}
+
+// Buksernes farve. stylePants er farven fra gæstens måde at stå på ski.
+function pantsColor(g, stylePants) {
+  if (summerMode) {
+    return SHORTS_COLORS[g.id % 4];
+  }
+  if (g.xc) {
+    return g.pro;
+  }
+  return g.ty === 'rig' ? STAFF_HELMET_COLOR : g.ty === 'våge' ? g.neo : stylePants || g.pc;
+}
+
+// Om gæsten har stave i hænderne om vinteren.
+function usesPoles(g, pose, styleName) {
+  const { onSnowboard, walksOnSkis, waits, onSkis } = guestLook;
+  return (
+    !onSnowboard &&
+    styleName !== 'leg' &&
+    !POSES_WITHOUT_POLES.has(pose) &&
+    !(g.sk === 0 && g.va) &&
+    (['ski', 'pud', 'stop', 'lær', 'xc'].includes(g.st) || g.staff || walksOnSkis || (waits && onSkis) || g.glide)
+  );
+}
+
+// Hvilket udstyr gæsten har på eller bærer om vinteren.
+function winterGear(g, pose) {
+  const { onSled, onSkis, hasGear, onSnowboard } = guestLook;
+  const st = g.st;
+  if (onSled) {
+    return 'kælk';
+  }
+  if (!onSkis) {
+    return hasGear && ['walk', 'idle', 'queue', 'board'].includes(st) ? 'bær' : '';
+  }
+  if (onSnowboard) {
+    return 'bræt';
+  }
+  const isPlowing = pose === 'plow' || pose === 'vakl';
+  if ((g.sk === 0 || (g.sk === 1 && st === 'ski')) && isPlowing && st !== 'ride') {
+    return 'plov';
+  }
+  return pose === 'teleV' || pose === 'teleH' ? 'tele' : 'ski';
+}
+
+// Tegner en gæst med stilling, farver og udstyr.
+function drawGuest(g, isChristmas) {
+  const bareGround = !summerMode && THAW.v.value > -14 && g.y < THAW.v.value + 3;
+  if (bareGround && g.glide && (g.st === 'walk' || g.st === 'idle')) {
+    g.glide = false;
+  }
+  readGuestLook(g, bareGround);
+  placeGuestFigure(g);
+  const { liftKind, onSnowboard } = guestLook;
+  const st = g.st;
+  const pose = guestPose(g);
+  tempColorA.setHSL((g.id * 0.37) % 1, 0.75, g.sk === 3 ? 0.3 : 0.45);
+  const styleName = !g.staff && !g.vip && skiStyleOf(g);
+  const styleJacket = styleName && JACKETS_BY_STYLE[styleName][((g.id / 10) | 0) % 4];
+  const stylePants =
+    styleName && (PANTS_BY_STYLE[styleName] || (styleName === 'race' ? styleJacket : g.neo));
+  const figurePose = summerMode ? summerPose(g, st, liftKind, pose) : pose;
+  drawFigure(walkPose(g, figurePose), dummyObject.matrix, {
+    hud: SKIN_TONES[[0, 1, 0, 2, 1, 3, 0, 2, 4, 1][(g.id * 7) % 10]],
+    ty: summerMode ? 0 : !g.staff && !g.xc && g.ty !== 'alm' ? g.ty : 0,
+    jc: jacketColor(g, styleJacket),
+    pc: pantsColor(g, stylePants),
+    hc: g.staff
+      ? STAFF_HELMET_COLOR
+      : summerMode && !isOnBike(g, st)
+        ? HAIR_COLORS[g.id % 6]
+        : g.xc
+          ? g.neo
+          : HELMET_COLORS[g.sk],
+    sc: tempColorA,
+    vest: g.sk === 0 && !g.xc && !summerMode,
+    hat: isChristmas && g.id % 3 === 0,
+    long: g.sk === 3 || g.xc,
+    pole: summerMode ? st === 'xc' && !(g.pau > 0) && g.age > 25 : usesPoles(g, pose, styleName),
+    br: onSnowboard && !summerMode,
+    gear: summerMode ? summerGear(g, st) : winterGear(g, pose),
+  });
+}
+
+// Tegner alle gæster. Dem langt væk får en enklere figur.
+function drawGuests() {
   const isChristmas = phase().k === 'jul';
-  for (const m of allFigureMeshes) {
-    m.count = 0;
-  }
   const kx = camera.position.x;
   const ky = camera.position.y;
   const kz = camera.position.z;
@@ -417,205 +670,14 @@ function draw(dt) {
     if (!g.vis || followed?.skjul === g) {
       continue;
     }
-    const bareGround = !summerMode && THAW.v.value > -14 && g.y < THAW.v.value + 3;
-    if (bareGround && g.glide && (g.st === 'walk' || g.st === 'idle')) {
-      g.glide = false;
-    }
     useSimpleFigures = (g.x - kx) ** 2 + (g.y - ky) ** 2 + (g.z - kz) ** 2 > detailDistanceSquared;
-    const st = g.st;
-    const liftKind = g.lift && LIFT_TYPES[g.lift.type].k;
-    const onSled = st === 'ski' && g.piste?.t;
-    const air = st === 'board' || st === 'off' || st === 'queue';
-    const hasGear =
-      g.gear &&
-      !onSled &&
-      (g.out ||
-        (state.h > 7.4 && state.h < 17.4) ||
-        (state.h < 20.4 && state.h > 12 && (g.nat || (g.eve?.d === state.day && g.eve.v))));
-    const walksOnSkis =
-      hasGear &&
-      !bareGround &&
-      !g.xc &&
-      (st === 'walk' || st === 'idle') &&
-      (g.y - (st === 'walk' ? g.haev || 0 : 0) > 4.5 || ((g.skub || g.bd) && st === 'walk'));
-    const on =
-      walksOnSkis ||
-      (st === 'off' && hasGear) ||
-      st === 'xc' ||
-      st === 'pud' ||
-      st === 'stop' ||
-      st === 'klasse' ||
-      st === 'lær' ||
-      (g.staff && !g.lift) ||
-      st === 'plop' ||
-      st === 'ski' ||
-      st === 'ride' ||
-      g.glide ||
-      (air && liftKind && !hasCabin(g.lift)) ||
-      st === 'down';
-    const walkBounce =
-      ((st === 'walk' && !walksOnSkis && !g.bd) || (air && !on)) && !g.glide
-        ? Math.abs(Math.sin(animationTime * 9 + g.off)) * 0.12
-        : 0;
-    const lyingDown = st === 'down' || st === 'sled';
-    dummyObject.position.set(g.x, g.y + walkBounce + (on ? 0.05 : 0.02) + (onSled ? 0.05 : 0), g.z);
-    const tilt = st === 'ski' ? g.pit || 0 : 0;
-    dummyObject.rotation.order = tilt ? 'YXZ' : 'XYZ';
-    dummyObject.rotation.set(
-      tilt,
-      g.yaw,
-      lyingDown ? 1.45 : st === 'ski' || st === 'pud' || st === 'lær' ? g.lean || 0 : 0,
-    );
-    dummyObject.scale.setScalar(g.sc);
-    dummyObject.updateMatrix();
-    dummyObject.rotation.order = 'XYZ';
-    const onSnowboard = g.br && g.age > 9 && !g.xc;
-    const pose =
-      walksOnSkis && st === 'walk' && !g.glide && !onSnowboard
-        ? (animationTime * 1.5 + g.off) % 1 < 0.5
-          ? 'xcA'
-          : 'xcB'
-        : st === 'klasse' || st === 'stop'
-          ? 'stand'
-          : st === 'pud'
-            ? g.sk > 1
-              ? 'carv'
-              : 'ski'
-            : st === 'lær'
-              ? g.v < 0.2
-                ? 'stand'
-                : g.staff
-                  ? 'ski'
-                  : onSnowboard
-                    ? g.va
-                      ? 'vakl'
-                      : 'ski'
-                    : g.va
-                      ? 'vakl'
-                      : 'plow'
-              : st === 'plop'
-                ? 'sid'
-                : st === 'xc'
-                  ? g.v < 0.2
-                    ? 'stand'
-                    : g.xs > 0.06
-                      ? 'tuck'
-                      : (animationTime * (1.7 + g.sk * 0.35) + g.off) % 1 < 0.5
-                        ? 'xcA'
-                        : 'xcB'
-                  : lyingDown
-                    ? 'stand'
-                    : st === 'ride'
-                      ? liftKind === 'chair'
-                        ? 'sit'
-                        : liftKind === 'drag'
-                          ? 'traek'
-                          : 'stand'
-                      : st === 'off' && on
-                        ? 'glid'
-                      : st === 'ski' || g.glide
-                        ? onSled
-                          ? 'sit'
-                          : st === 'ski' && g.flyver
-                          ? 'grab'
-                          : st === 'ski' && g.sk > 1 && !(g.puk && g.piste?.up.puk)
-                            ? poseForStyle(g, onSnowboard)
-                            : onSnowboard
-                              ? g.sk === 0 && g.va
-                                ? 'vakl'
-                                : g.sk === 3
-                                  ? 'carv'
-                                  : 'ski'
-                              : g.sk === 0
-                                ? g.va && st === 'ski'
-                                  ? 'vakl'
-                                  : 'plow'
-                                : g.sk === 1
-                                  ? st === 'ski' && Math.abs(g.sv || 0) > 0.78
-                                    ? 'plow'
-                                    : 'ski'
-                                  : g.sk === 3
-                                    ? 'carv'
-                                    : 'ski'
-                        : 'stand';
-    tempColorA.setHSL((g.id * 0.37) % 1, 0.75, g.sk === 3 ? 0.3 : 0.45);
-    const styleName = !g.staff && !g.vip && skiStyleOf(g);
-    const styleJacket = styleName && JACKETS_BY_STYLE[styleName][((g.id / 10) | 0) % 4];
-    const stylePants =
-      styleName && (PANTS_BY_STYLE[styleName] || (styleName === 'race' ? styleJacket : g.neo));
-    const figurePose = summerMode ? summerPose(g, st, liftKind, pose) : pose;
-    const onBike = summerMode && isOnBike(g, st);
-    drawFigure(walkPose(g, figurePose), dummyObject.matrix, {
-      hud: SKIN_TONES[[0, 1, 0, 2, 1, 3, 0, 2, 4, 1][(g.id * 7) % 10]],
-      ty: summerMode ? 0 : !g.staff && !g.xc && g.ty !== 'alm' ? g.ty : 0,
-      jc: g.staff
-        ? STAFF_JACKET_COLOR
-        : summerMode
-          ? g.col
-          : g.xc
-            ? g.neo
-            : g.ty === 'rig'
-              ? COLOR_GOLD
-              : g.ty === 'våge'
-                ? DAREDEVIL_JACKET_COLOR
-                : styleJacket || g.col,
-      pc: summerMode
-        ? SHORTS_COLORS[g.id % 4]
-        : g.xc
-          ? g.pro
-          : g.ty === 'rig'
-            ? STAFF_HELMET_COLOR
-            : g.ty === 'våge'
-              ? g.neo
-              : stylePants || g.pc,
-      hc: g.staff
-        ? STAFF_HELMET_COLOR
-        : summerMode && !onBike
-          ? HAIR_COLORS[g.id % 6]
-          : g.xc
-            ? g.neo
-            : HELMET_COLORS[g.sk],
-      sc: tempColorA,
-      vest: g.sk === 0 && !g.xc && !summerMode,
-      hat: isChristmas && g.id % 3 === 0,
-      long: g.sk === 3 || g.xc,
-      pole: summerMode
-        ? st === 'xc' && !(g.pau > 0) && g.age > 25
-        : !onSnowboard &&
-          styleName !== 'leg' &&
-          !POSES_WITHOUT_POLES.has(pose) &&
-          !(g.sk === 0 && g.va) &&
-          (st === 'ski' ||
-            st === 'pud' ||
-            st === 'stop' ||
-            st === 'lær' ||
-            g.staff ||
-            st === 'xc' ||
-            walksOnSkis ||
-            (air && on) ||
-            g.glide),
-      br: onSnowboard && !summerMode,
-      gear: summerMode
-        ? summerGear(g, st)
-        : onSled
-          ? 'kælk'
-          : !on
-            ? hasGear && ['walk', 'idle', 'queue', 'board'].includes(st)
-              ? 'bær'
-              : ''
-            : onSnowboard
-              ? 'bræt'
-              : (g.sk === 0 || (g.sk === 1 && st === 'ski')) &&
-                  (pose === 'plow' || pose === 'vakl') &&
-                  st !== 'ride'
-                ? 'plov'
-                : pose === 'teleV' || pose === 'teleH'
-                  ? 'tele'
-                  : 'ski',
-    });
+    drawGuest(g, isChristmas);
   }
   useSimpleFigures = false;
-  // Springere på skihoppene
+}
+
+// Tegner springere på skihoppene.
+function drawSkiJumpers() {
   for (const b of state.b) {
     const h = BUILDING_TYPES[b.t].hop;
     if (
@@ -654,6 +716,10 @@ function draw(dt) {
       long: true,
     });
   }
+}
+
+// Tegner redderne, når de står på ski.
+function drawSkiingRescuers() {
   for (const m of movers) {
     if (m.ski) {
       const y = m.yaw ?? m.mesh.rotation.y;
@@ -673,21 +739,10 @@ function draw(dt) {
       });
     }
   }
-  drawVenueGuests();
-  drawRinkAndCarousel();
-  drawRetainingWalls();
-  drawDog();
-  drawVip(dt);
-  drawAdPlane();
-  drawRivalSign();
-  drawCars();
-  drawTrain();
-  drawShow();
-  drawAnimals();
-  drawCows();
-  drawRace?.();
-  drawAvalanches(gameDt);
-  drawHeightMap(dt);
+}
+
+// Sender de figurer, der er tegnet, videre til skærmkortet og skjuler resten.
+function showFigures() {
   for (const m of allFigureMeshes) {
     m.visible = m.count > 0;
     if (m.count) {
@@ -703,14 +758,12 @@ function draw(dt) {
       }
     }
   }
-  updatePuffsAndSmoke();
-  drawRoadCars();
-  drawFireworks();
-  drawSleigh();
-  fireworkTime -= gameDt;
-  busMesh.visible = bus.st !== 'væk';
-  busMesh.position.set(bus.x, 0.1, 98.3);
-  n = playing ? drawGroomers() : 0;
+}
+
+// Tegner pistemaskinerne, også dem der rydder op efter en lavine.
+function drawAllGroomers() {
+  const h = state.h;
+  let n = playing ? drawGroomers() : 0;
   for (const p of state.pistes) {
     if (p.lav && n < MAX_GROOMERS && h > 6 && h < 22 && groomingDrivers() + state.staff.lav > 0) {
       const L = 9;
@@ -729,22 +782,28 @@ function draw(dt) {
   }
   groomerMeshes.count = n;
   groomerMeshes.instanceMatrix.needsUpdate = true;
-  {
-    const u =
-      state.wx === 'storm' && playing
-        ? clamp((windSpeed() - 8) / 14) * 0.8 + 0.2
-        : ((state.wx === 'tø' && state.h > 5 && state.h < 21) || state.wx === 'regn') && playing
-          ? 0.6
-          : 0;
-    const e = byId('storm');
-    const q = Math.round(u * 10) / 10;
-    if (e._u !== q) {
-      e._u = q;
-      e.style.opacity = q;
-      e.hidden = !q;
-      e.classList.toggle('regn', state.wx === 'tø' || state.wx === 'regn');
-    }
+}
+
+// Viser blæst og regn hen over skærmen.
+function updateStormLook() {
+  const u =
+    state.wx === 'storm' && playing
+      ? clamp((windSpeed() - 8) / 14) * 0.8 + 0.2
+      : ((state.wx === 'tø' && state.h > 5 && state.h < 21) || state.wx === 'regn') && playing
+        ? 0.6
+        : 0;
+  const e = byId('storm');
+  const q = Math.round(u * 10) / 10;
+  if (e._u !== q) {
+    e._u = q;
+    e.style.opacity = q;
+    e.hidden = !q;
+    e.classList.toggle('regn', state.wx === 'tø' || state.wx === 'regn');
   }
+}
+
+// Flytter snefnuggene, når det sner eller blæser.
+function drawFlakes(gameDt) {
   flakes.visible = isSnowing() || (isWindy() && !summerMode);
   if (flakes.visible) {
     const a = flakeGeometry.attributes.position.array;
@@ -760,6 +819,10 @@ function draw(dt) {
     flakeGeometry.attributes.position.needsUpdate = true;
     flakes.material.size = cameraView.dist * 0.0085;
   }
+}
+
+// Tegner sneen fra de nærmeste snekanoner og snefræsere.
+function drawSnowSpray() {
   const snowGuns = [
     ...movers
       .filter((m) => m.k === 'ryd' && m.t > 0)
@@ -788,7 +851,10 @@ function draw(dt) {
     }
     sprayGeometry.attributes.position.needsUpdate = true;
   }
-  drawSigns();
+}
+
+// Viser mærker over lifte i stykker, lukkede løjper og gæster, der er faldet.
+function drawAlerts() {
   let q = 0;
   const showAlert = (x, y, z, c = 3, s = 0.044) => {
     if (q < 26 && !tool && !race?.self) {
@@ -820,6 +886,10 @@ function draw(dt) {
   while (q < 26) {
     alerts[q++].visible = false;
   }
+}
+
+// Lægger ringen under det, spilleren har valgt, og følger en valgt gæst.
+function drawSelectionRing(dt) {
   if (selected && !tool) {
     let x;
     let z;
@@ -856,20 +926,87 @@ function draw(dt) {
   } else {
     selectionRing.visible = false;
   }
+}
+
+// Tænder lyset på løjper med lys, når det bliver mørkt.
+function lightPistes() {
   for (const p of state.pistes) {
     if (p.up.lys) {
       const m = p.mesh.userData.m;
       if (m) {
         m.emissive.setRGB(1, 0.93, 0.75);
-        m.emissiveIntensity = (1 - daylight) * 0.42;
+        m.emissiveIntensity = (1 - dayLight.strength) * 0.42;
       }
       const k = p.mesh.userData.pk;
       if (k) {
         k.emissive.setRGB(1, 0.93, 0.75);
-        k.emissiveIntensity = (1 - daylight) * 0.3;
+        k.emissiveIntensity = (1 - dayLight.strength) * 0.3;
       }
     }
   }
+}
+
+// Viser på skærmen, om spillet er sat på pause.
+function updatePauseLook(isStopped) {
+  const st = byId('storm');
+  if (st._p !== isStopped) {
+    st._p = isStopped;
+    st.classList.toggle('pau', isStopped);
+  }
+}
+
+// Tegner hele billedet: sol, himmel, vejr, gæster, maskiner, advarsler og kamera.
+function draw(dt) {
+  const gameDt = isPaused() ? 0 : dt;
+  realTime += dt;
+  animationTime += gameDt;
+  moveWalkways(animationTime);
+  updateTunnelShade();
+  updatePauseLook(!gameDt);
+  measureDayLight();
+  colorSunAndFog();
+  colorSky();
+  moveSunShadow();
+  for (const l of state.lifts) {
+    drawLift(l);
+  }
+  for (const m of allFigureMeshes) {
+    m.count = 0;
+  }
+  drawGuests();
+  drawSkiJumpers();
+  drawSkiingRescuers();
+  drawVenueGuests();
+  drawRinkAndCarousel();
+  drawRetainingWalls();
+  drawDog();
+  drawVip(dt);
+  drawAdPlane();
+  drawRivalSign();
+  drawCars();
+  drawTrain();
+  drawShow();
+  drawAnimals();
+  drawCows();
+  drawRace?.();
+  drawAvalanches(gameDt);
+  drawHeightMap(dt);
+  showFigures();
+  updatePuffsAndSmoke();
+  drawRoadCars();
+  drawFireworks();
+  drawSleigh();
+  fireworkTime -= gameDt;
+  busMesh.visible = bus.st !== 'væk';
+  busMesh.position.set(bus.x, 0.1, 98.3);
+  drawAllGroomers();
+  updateStormLook();
+  drawFlakes(gameDt);
+  drawSnowSpray();
+  drawSigns();
+  drawAlerts();
+  drawSelectionRing(dt);
+  lightPistes();
   updateFollowCamera(dt);
   placeCamera(dt);
   updateTreeDetail();

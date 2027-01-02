@@ -393,9 +393,6 @@ sky.frustumCulled = false;
 scene.add(sky);
 
 // Skilte, prikker og ruder skal ikke dæmpes af kameratonen
-// Overflade, der ikke påvirkes af lys. Kort navn til Three.js.
-const BasicMaterial = three.MeshBasicMaterial;
-
 // Overflade til flade billeder, der altid vender mod kameraet.
 const SpriteMaterial = three.SpriteMaterial;
 

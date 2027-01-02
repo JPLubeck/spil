@@ -229,9 +229,6 @@ function updateSnowLine(ph) {
 // Hvad kunstsne på et langrendsspor koster.
 const trackSnowCost = (p) => Math.round(p.len * 0.2) * 1000;
 
-// Bliver ikke brugt i spillet.
-let unusedSnowText = '';
-
 // Lukker løjper og langrendsspor, der mangler sne, og åbner dem igen.
 function checkSnowCover(announce) {
   const closed = [];

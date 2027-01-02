@@ -409,9 +409,6 @@ const snowMaterial = addThawLayer(
   'jord',
 );
 
-// Bliver ikke brugt.
-const spareMatrix = new three.Matrix4();
-
 // Usynlig hjælpefigur, der bruges til at regne sted, drejning og størrelse ud.
 const dummyObject = new three.Object3D();
 

@@ -211,9 +211,6 @@ function drawDog() {
 }
 
 // Ønsker: boksen øverst er en knap, der viser, hvad gæsten vil have, og hvor man gør det
-// Bliver ikke brugt.
-let unusedWishTip = null;
-
 // Pilen over hunden.
 let dogMarker = null;
 

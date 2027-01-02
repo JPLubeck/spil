@@ -170,9 +170,6 @@ function raceTap() {
   }
 }
 
-// Bruges ikke længere.
-let slowUnused = 0;
-
 // Kører løbet et øjeblik frem, sender løbere af sted og viser stillingen.
 function stepRace(dt) {
   const raceData = race;

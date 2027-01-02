@@ -60,14 +60,6 @@ function smoothPistePoint(piste, distance) {
   return smoothPoint;
 }
 
-// Bruges ikke længere. Var formen på løjpens kant.
-const EDGE_PROFILE_UNUSED = [
-  [0, 0],
-  [0.5, 0],
-  [0.8, 0.02],
-  [1, 0.06],
-];
-
 // Formen på tværs af løjpen: flad i midten, med en lille vold ved kanten.
 const pisteEdgeHeight = (o, hw) => {
   const a = Math.abs(o);
